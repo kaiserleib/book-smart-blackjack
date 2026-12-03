@@ -25,15 +25,15 @@ Wave 5  T22 pwa, icon, readme, deploy check   ∥   T23 e2e + perf
 | ID | Title | Depends on | Status |
 |---|---|---|---|
 | T00 | Scaffold, contracts, module stubs | — | done |
-| T01 | Cards: the rules engine | T00 | todo |
-| T02 | SRS: the scheduler | T00 | todo |
-| T03 | Art kit: cards, chips, table pieces, icons | T00 | todo |
-| T04 | Vig: his sprites and everything he says | T00 | todo |
-| T05 | Sound effects | T00 | todo |
-| T06 | Music: three loops | T00 | todo |
-| T07 | Save data: memory, progress, streak | T00 | todo |
-| T08 | The chart widget | T00 | todo |
-| T09 | Menu theme: felt, panels, buttons, logo | T00 | todo |
+| T01 | Cards: the rules engine | T00 | done |
+| T02 | SRS: the scheduler | T00 | done |
+| T03 | Art kit: cards, chips, table pieces, icons | T00 | done |
+| T04 | Vig: his sprites and everything he says | T00 | done |
+| T05 | Sound effects | T00 | done |
+| T06 | Music: three loops | T00 | done |
+| T07 | Save data: memory, progress, streak | T00 | done |
+| T08 | The chart widget | T00 | done |
+| T09 | Menu theme: felt, panels, buttons, logo | T00 | done |
 | T10 | Table: the round | T01, T05 | todo |
 | T11 | Count checks and the tag drill | T05 | todo |
 | T12 | Table view: felt, cards, totals | T01, T03 | todo |
