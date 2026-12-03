@@ -62,7 +62,6 @@ Prefixes are registered in `tests/ids.test.ts`: `card`, `rk`, `suit`, `chip`, `v
 | `icon_flame` | 9×11 | 2 | streak flame, flickers |
 | `icon_lock` | 7×9 | 1 | locked lesson |
 | `icon_pause` | 7×7 | 1 | in the scaffold |
-| `icon_life` | 7×7 | 1 | in the scaffold; unused by the HUD here but kept |
 | `ui_cursor` | 7×7 | 1 | in the scaffold |
 
 A whole card is composed at draw time by `drawCard()` in `src/gfx/cards.ts`: `card_face`, then the rank at the top-left (2, 2) with the corner suit under it, then the big suit in the centre. Face cards (J, Q, K) get the rank glyph large in the centre instead of a portrait.

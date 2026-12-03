@@ -20,7 +20,6 @@ const ICONS = [
   'icon_flame',
   'icon_lock',
   'icon_pause',
-  'icon_life',
   'ui_cursor',
 ];
 

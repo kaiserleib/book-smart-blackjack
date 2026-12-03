@@ -3,12 +3,12 @@
 # Needs an App Store Connect API key in ~/.appstoreconnect/private_keys/AuthKey_<id>.p8 and
 #   ASC_KEY_ID      the key's id (the <id> in the file name)
 #   ASC_ISSUER_ID   App Store Connect → Users and Access → Integrations → Issuer ID
+#   APPLE_TEAM_ID   the publisher's Apple Developer team id (kept out of the repo, in .env.local)
 # The app record must exist in App Store Connect first. `--no-upload` stops after the export.
 set -eu
-: "${ASC_KEY_ID:?set ASC_KEY_ID}" "${ASC_ISSUER_ID:?set ASC_ISSUER_ID}"
+: "${ASC_KEY_ID:?set ASC_KEY_ID}" "${ASC_ISSUER_ID:?set ASC_ISSUER_ID}" "${APPLE_TEAM_ID:?set APPLE_TEAM_ID}"
 KEY="$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
 cd "$(dirname "$0")/../.."
-TEAM_ID="$(node -p "require('./game.config.json').appleTeamId")"
 npm run build
 npx cap sync ios
 cd ios/App
@@ -26,7 +26,7 @@ cat > build/ExportOptions.plist <<PLIST
 <plist version="1.0"><dict>
   <key>method</key><string>app-store-connect</string>
   <key>destination</key><string>$DEST</string>
-  <key>teamID</key><string>$TEAM_ID</string>
+  <key>teamID</key><string>$APPLE_TEAM_ID</string>
   <key>signingStyle</key><string>automatic</string>
 </dict></plist>
 PLIST

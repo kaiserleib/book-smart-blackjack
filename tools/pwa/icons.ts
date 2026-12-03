@@ -25,10 +25,11 @@ function rgb(hex: string): Rgb {
   return [(c >> 16) & 255, (c >> 8) & 255, c & 255];
 }
 
-function spritePixels(id: string): PixelBuffer {
+function spritePixels(id: string, frame = 0): PixelBuffer {
   const e = getSpriteEntry(id);
-  if (!e || e.kind !== 'grid') throw new Error(`pwa icon: sprite "${id}" missing`);
-  return e.pixels[0] as PixelBuffer;
+  const pixels = e?.kind === 'grid' ? e.pixels[frame] : undefined;
+  if (!pixels) throw new Error(`pwa icon: sprite "${id}" frame ${frame} missing`);
+  return pixels;
 }
 
 function put(dst: PixelBuffer, x: number, y: number, c: Rgb): void {
@@ -51,31 +52,109 @@ function blit(dst: PixelBuffer, src: PixelBuffer, ox: number, oy: number, k = 1)
   }
 }
 
-// The icon scene. Everything below `renderScene` (scaling, maskable margin, native
-// assets) is the scaffold's and stays.
-const STARS: readonly (readonly [number, number, string])[] = [
-  [6, 9, FELT.light],
-  [51, 5, BRASS.light],
-  [58, 27, FELT.base],
-  [4, 38, FELT.base],
-  [29, 14, FELT.light],
-  [12, 56, BRASS.light],
-  [55, 52, FELT.light],
-];
+// The icon scene (docs/art-direction.md → App icon): an ace of spades and a jack fanned
+// on felt, Vig peering over them, the brass rail along the top. Everything below
+// `renderScene` (scaling, maskable margin, native assets) is the scaffold's and stays.
+
+const CARD_W = 24;
+const CARD_H = 34;
+
+/** One face-up card, laid out as `src/gfx/cards.ts` draws it. Suit `s` is black, `h` red. */
+function cardPixels(rank: number, suit: 's' | 'h'): PixelBuffer {
+  const card: PixelBuffer = {
+    w: CARD_W,
+    h: CARD_H,
+    data: new Uint8ClampedArray(CARD_W * CARD_H * 4),
+  };
+  const ink = suit === 'h' ? 1 : 0;
+  blit(card, spritePixels('card_face'), 0, 0);
+  blit(card, spritePixels(`rk_${rank}`, ink), 2, 2);
+  blit(card, spritePixels(`suit_${suit}`), 2, 12);
+  if (rank > 10) blit(card, spritePixels(`rk_big_${rank}`, ink), 10, 8);
+  else blit(card, spritePixels(`suit_big_${suit}`), 10, 18);
+  return card;
+}
+
+/**
+ * Copies `src` turned by `deg` (clockwise) about its bottom-centre, which lands on
+ * (px, py). Nearest neighbour, so the card keeps hard pixel edges. `tint` paints the
+ * silhouette in one colour instead: the drop shadow.
+ */
+function blitTurned(
+  dst: PixelBuffer,
+  src: PixelBuffer,
+  px: number,
+  py: number,
+  deg: number,
+  tint?: Rgb,
+): void {
+  const a = (deg * Math.PI) / 180;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+  const reach = Math.ceil(Math.hypot(src.w / 2, src.h)) + 1;
+  for (let y = py - reach; y <= py + 1; y++) {
+    for (let x = px - reach; x <= px + reach; x++) {
+      const dx = x + 0.5 - px;
+      const dy = y + 0.5 - py;
+      const sx = Math.floor(dx * cos + dy * sin + src.w / 2);
+      const sy = Math.floor(-dx * sin + dy * cos + src.h);
+      if (sx < 0 || sy < 0 || sx >= src.w || sy >= src.h) continue;
+      const j = (sy * src.w + sx) * 4;
+      if ((src.data[j + 3] ?? 0) === 0) continue;
+      put(dst, x, y, tint ?? [src.data[j] ?? 0, src.data[j + 1] ?? 0, src.data[j + 2] ?? 0]);
+    }
+  }
+}
+
+function fill(dst: PixelBuffer, x: number, y: number, w: number, h: number, c: Rgb): void {
+  for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) put(dst, xx, yy, c);
+}
+
+/** The rail's rows, top down: a brass bar with a lit edge, as on the table. */
+const RAIL: readonly string[] = [BRASS.light, BRASS.base, BRASS.base, BRASS.dark, BRASS.outline];
+
+/** Scene pixels that are always felt and always art: the tests sample them. */
+export const ICON_FELT_AT = [1, 8] as const;
+export const ICON_ART_AT = [
+  [32, 2],
+  [30, 14],
+  [22, 44],
+  [44, 40],
+] as const;
 
 /** The 64×64 scene (plus `margin` art pixels of backdrop on every side) at 1 px per art pixel. */
 export function renderScene(margin = 0): PixelBuffer {
   const size = ART + margin * 2;
   const img: PixelBuffer = { w: size, h: size, data: new Uint8ClampedArray(size * size * 4) };
-  const bg = rgb(ICON_BG);
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) put(img, x, y, bg);
-  // Stars spread into the margin too, so a maskable icon has no bare ring.
-  for (const [x, y, color] of STARS) {
-    put(img, margin + x, margin + y, rgb(color));
-    if (margin > 0) put(img, (x * 5) % size, (y * 7) % margin, rgb(FELT.base));
+  fill(img, 0, 0, size, size, rgb(ICON_BG));
+
+  // The lamp's pool on the cloth, in two steps, so the dark crow has something behind him.
+  // It stays inside the scene: the edges are the plain theme colour at any margin.
+  const cx = margin + 32;
+  const cy = margin + 36;
+  const dark = rgb(FELT.dark);
+  const base = rgb(FELT.base);
+  for (let y = margin; y < margin + ART; y++) {
+    for (let x = margin; x < margin + ART; x++) {
+      const d = ((x + 0.5 - cx) / 31) ** 2 + ((y + 0.5 - cy) / 29) ** 2;
+      if (d < 0.55) put(img, x, y, base);
+      else if (d < 1) put(img, x, y, dark);
+    }
   }
-  // STAND-IN until the deploy ticket composes the real icon (docs/art-direction.md → App icon).
-  blit(img, spritePixels('icon_life'), margin + 11, margin + 11, 6);
+
+  // The rail runs edge to edge, margin included, so a masked icon has no stub ends.
+  RAIL.forEach((color, i) => fill(img, 0, margin + i, size, 1, rgb(color)));
+
+  // Vig's head faces right; the cards cover him from the bow tie down.
+  blit(img, spritePixels('vig_idle'), margin + 11, margin + 7);
+
+  const shade = rgb(FELT.outline);
+  const ace = cardPixels(1, 's');
+  const jack = cardPixels(11, 'h');
+  blitTurned(img, jack, margin + 40, margin + 64, 8, shade);
+  blitTurned(img, jack, margin + 41, margin + 63, 8);
+  blitTurned(img, ace, margin + 22, margin + 64, -8, shade);
+  blitTurned(img, ace, margin + 23, margin + 63, -8);
   return img;
 }
 
