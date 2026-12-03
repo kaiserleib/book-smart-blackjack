@@ -149,7 +149,7 @@ export class DebugOverlay {
         slowFrames: this.runSlow,
         intervalMax: this.runIntervalMax,
       },
-      entities: world ? world.fallers.count : 0,
+      entities: world ? world.table.hands.length + world.table.dealer.length : 0,
       particles: world ? (fxFor(world)?.particles.count ?? 0) : 0,
     };
   }
@@ -170,7 +170,7 @@ export class DebugOverlay {
     r.text(`FRM ${s.frame.toFixed(2)} MAX ${s.frameMax.toFixed(1)}`, 2, y + 21, o);
     if (world) {
       const particles = fxFor(world)?.particles.count ?? 0;
-      r.text(`E${world.fallers.count} P${particles}`, 2, y + 28, o);
+      r.text(`H${world.table.hands.length} P${particles}`, 2, y + 28, o);
     }
     r.offsetY = offsetY;
     r.shakeX = sx;

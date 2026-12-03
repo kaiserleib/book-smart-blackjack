@@ -2,20 +2,36 @@
 // smoke test here and by balance and playthrough tests the integration ticket adds.
 import type { GameEvents } from '../../src/engine/events';
 import { createHeadlessGame, type Game } from '../../src/game/game';
-import { startRun } from '../../src/game/placeholder';
-import type { World } from '../../src/sim/world';
+import { startRun } from '../../src/game/lesson';
+import type { Memory } from '../../src/sim/types';
+import type { World, WorldOptions } from '../../src/sim/world';
 import type { Bot } from './bots';
 
 export const DT = 1 / 60;
 
 /** Every event type, so a run's log and hash cover all of them. Append with GameEvents. */
 export const EVENT_TYPES: readonly (keyof GameEvents)[] = [
-  'fallerCaught',
-  'playerHit',
   'runStarted',
   'scoreChanged',
   'lifeLost',
   'runOver',
+  'shuffled',
+  'handStarted',
+  'cardDealt',
+  'holeRevealed',
+  'insuranceOffered',
+  'decisionGraded',
+  'handSplit',
+  'handSettled',
+  'roundOver',
+  'itemGraded',
+  'bookToggled',
+  'lessonProgress',
+  'vigSays',
+  'walkedOut',
+  'promptOpened',
+  'promptAnswered',
+  'promptClosed',
   'songRequested',
   'sfx',
   'shake',
@@ -26,7 +42,7 @@ export const EVENT_TYPES: readonly (keyof GameEvents)[] = [
 ];
 
 /** Too frequent to be worth reading in a log (still hashed). */
-const NOISY = new Set<keyof GameEvents>(['sfx', 'shake', 'hitstop', 'haptic']);
+const NOISY = new Set<keyof GameEvents>(['sfx', 'shake', 'hitstop', 'haptic', 'cardDealt']);
 
 export interface LoggedEvent {
   tick: number;
@@ -35,11 +51,12 @@ export interface LoggedEvent {
   data: string;
 }
 
+/** victory: the lesson was finished. death: walked out. timeout: still going when time ran out. */
 export type Outcome = 'victory' | 'death' | 'timeout';
 
 export interface SimResult {
   outcome: Outcome;
-  /** Run time at the end, seconds. */
+  /** Lesson time at the end, seconds. */
   endT: number;
   ticks: number;
 }
@@ -47,12 +64,15 @@ export interface SimResult {
 export interface RunStats {
   seed: string;
   bot: string;
+  /** XP earned. */
   score: number;
+  /** Strikes taken. */
   livesLost: number;
-  caught: number;
-  peakFallers: number;
-  /** Spawns refused by a full pool: should stay 0. */
-  droppedSpawns: number;
+  /** Hands counted toward the lesson's target. */
+  counted: number;
+  decisions: number;
+  right: number;
+  rounds: number;
 }
 
 export interface SimRun {
@@ -60,20 +80,27 @@ export interface SimRun {
   events: LoggedEvent[];
   /** FNV-1a over every event plus the final world state: equal for equal seed and bot. */
   hash: string;
+  /** The player's memory at the end of the lesson. */
+  memory: Memory;
   result: SimResult;
   stats: RunStats;
 }
 
 export interface SimOptions {
-  /** Start this many seconds into the run (the `?t=` hook). */
+  /** Start with this many hands already counted (the `?t=` hook). */
   startT?: number;
+  /** Lesson id; default the first lesson. */
+  lessonId?: string;
+  /** The player's memory going in; default a new player's. */
+  memory?: Memory;
+  today?: number;
   /** Called after every tick (for test probes). */
   onTick?: (w: World) => void;
 }
 
 /** Builds a game exactly as GameScene.enter does, minus input, fx, HUD and audio. */
 export function createSimGame(seed: string, opts: SimOptions = {}): Game {
-  const game = createHeadlessGame({ seed });
+  const game = createHeadlessGame(worldOptions(seed, opts));
   startRun(game.world, opts.startT ?? 0);
   return game;
 }
@@ -81,6 +108,10 @@ export function createSimGame(seed: string, opts: SimOptions = {}): Game {
 /** The world of a fresh sim game, for tests that only inspect the starting state. */
 export function createSimWorld(seed: string, opts: SimOptions = {}): World {
   return createSimGame(seed, opts).world;
+}
+
+function worldOptions(seed: string, o: SimOptions): WorldOptions {
+  return { seed, lessonId: o.lessonId, memory: o.memory, today: o.today };
 }
 
 const FNV_OFFSET = 0x811c9dc5;
@@ -92,10 +123,13 @@ function fnv(h: number, s: string): number {
   return h >>> 0;
 }
 
-/** Plays one run until `runOver`, or for `seconds` of sim time, whichever is first. */
+/**
+ * Plays one lesson until `runOver`, or for `seconds` of sim time, whichever is first.
+ * `game.world.memory` afterwards is the player's memory coming out (returned as `memory`).
+ */
 export function runSim(seed: string, bot: Bot, seconds: number, opts: SimOptions = {}): SimRun {
   // Listeners go on before the run starts, so the log opens with `runStarted`.
-  const game = createHeadlessGame({ seed });
+  const game = createHeadlessGame(worldOptions(seed, opts));
   const w = game.world;
   const events: LoggedEvent[] = [];
   const stats: RunStats = {
@@ -103,9 +137,10 @@ export function runSim(seed: string, bot: Bot, seconds: number, opts: SimOptions
     bot: bot.name,
     score: 0,
     livesLost: 0,
-    caught: 0,
-    peakFallers: 0,
-    droppedSpawns: 0,
+    counted: 0,
+    decisions: 0,
+    right: 0,
+    rounds: 0,
   };
   let hash = FNV_OFFSET;
   let over: boolean | null = null;
@@ -117,7 +152,6 @@ export function runSim(seed: string, bot: Bot, seconds: number, opts: SimOptions
     });
   }
   w.events.on('lifeLost', () => stats.livesLost++);
-  w.events.on('fallerCaught', () => stats.caught++);
   w.events.on('runOver', (e) => {
     over = e.victory;
   });
@@ -131,15 +165,21 @@ export function runSim(seed: string, bot: Bot, seconds: number, opts: SimOptions
     bot.decide(w);
     game.step(DT);
     ticks++;
-    if (w.fallers.count > stats.peakFallers) stats.peakFallers = w.fallers.count;
     opts.onTick?.(w);
   }
   stats.score = w.run.score;
-  stats.droppedSpawns = w.fallers.droppedSpawns;
-  hash = fnv(hash, `${w.tick}|${w.run.score}|${w.run.lives}|${w.player.x}|${w.player.y}`);
+  stats.counted = w.lesson.counted;
+  stats.decisions = w.lesson.decisions;
+  stats.right = w.lesson.right;
+  stats.rounds = w.table.rounds;
+  hash = fnv(
+    hash,
+    `${w.tick}|${w.run.score}|${w.run.lives}|${w.lesson.counted}|${w.table.shoePos}|${w.table.runningCount}`,
+  );
   return {
     events,
     hash: hash.toString(16).padStart(8, '0'),
+    memory: w.memory,
     result: {
       outcome: over === null ? 'timeout' : over ? 'victory' : 'death',
       endT: w.run.time,

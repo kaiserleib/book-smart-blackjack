@@ -1,31 +1,35 @@
 import { attachAudio } from '../audio';
+import { TIMING } from '../content/timing';
 import { flags } from '../debug/flags';
+import { randomSeedString } from '../engine/rng';
 import type { Scene, ScenePointer } from '../engine/scene';
+import { choiceAt, choiceForKey } from '../game/controls';
 import { createGame, type Game } from '../game/game';
-import { hudPauseHit } from '../game/hud';
-import { spawnFaller, startRun } from '../game/placeholder';
+import { hudLayout, hudPauseHit } from '../game/hud';
+import { startRun } from '../game/lesson';
 import type { Renderer } from '../gfx/renderer';
 import { input } from '../input';
-import { recordRun, type RunResult } from '../meta';
-import { DEFAULT_SEED, type World } from '../sim/world';
+import { dayNumber, recordRun, type RunResult } from '../meta';
+import type { Choice } from '../sim/types';
+import type { World } from '../sim/world';
 import { flow } from './flow';
 
 export interface GameSceneData {
+  /** Lesson id from `content/course.ts`; default the first lesson. */
+  lessonId?: string;
+  /** Default: `?seed=`, else a fresh random seed, so no two lessons deal alike. */
   seed?: string;
-  /** Start this many seconds into the run ("jump to moment", `?t=`). */
+  /** Start with this many hands already counted ("jump to moment", `?t=`). */
   startT?: number;
 }
 
-/** Seconds between the run ending and the results overlay. */
-export const OVER_DELAY = 1.0;
-
 /**
- * Owns one run: a `Game` from launch until the run ends or the player leaves. Pause
- * and results are overlays pushed over this scene; it doesn't update while one is
- * up, which is what pauses the sim.
+ * Owns one lesson: a `Game` from launch until the lesson ends or the player leaves.
+ * Pause and results are overlays pushed over this scene; it doesn't update while one
+ * is up, which is what pauses the sim.
  */
 export class GameScene implements Scene {
-  /** The run in progress, also while an overlay is on top of it (dev hooks, lifecycle). */
+  /** The lesson in progress, also while an overlay is on top of it (dev hooks, lifecycle). */
   static current: GameScene | null = null;
   private game: Game | null = null;
   private data: GameSceneData = {};
@@ -33,6 +37,8 @@ export class GameScene implements Scene {
   private detachKeys: (() => void) | null = null;
   // Requests are acted on after the tick's systems, never mid-tick.
   private pauseWanted = false;
+  /** The press waiting for the next tick. One per tick: a second press replaces it. */
+  private choice: Choice | null = null;
   private result: RunResult | null = null;
   private overT = 0;
 
@@ -40,33 +46,36 @@ export class GameScene implements Scene {
     return this.game?.world ?? null;
   }
 
-  /** What RESTART and RETRY relaunch: the same seed, from the start. */
+  /** What RESTART and RETRY relaunch: the same lesson, dealt afresh. */
   get relaunch(): GameSceneData {
-    return { seed: this.data.seed };
+    return { lessonId: this.data.lessonId };
   }
 
   enter(data?: unknown): void {
     this.data = (data ?? {}) as GameSceneData;
     this.game = createGame({
-      seed: this.data.seed ?? flags.seed ?? DEFAULT_SEED,
+      seed: this.data.seed ?? flags.seed ?? randomSeedString(),
       god: flags.god,
+      lessonId: this.data.lessonId,
+      today: dayNumber() + flags.day,
     });
     const w = this.game.world;
     GameScene.current = this;
     this.detachAudio = attachAudio(w.events);
     this.pauseWanted = false;
+    this.choice = null;
     this.result = null;
     w.events.on('pauseRequested', () => {
       this.pauseWanted = true;
     });
-    w.events.on('runOver', () => {
+    w.events.on('runOver', (e) => {
       if (this.result) return;
-      // Saved right away: a closed tab mustn't lose the score.
+      // Saved right away: a closed tab mustn't lose the lesson.
       this.result = recordRun(w.run.score);
-      this.overT = OVER_DELAY;
+      this.overT = e.victory ? TIMING.overVictory : TIMING.overWalkedOut;
     });
     startRun(w, this.data.startT ?? 0);
-    if (flags.sandbox) this.detachKeys = bindSandboxKeys(w);
+    this.detachKeys = this.bindKeys();
   }
 
   exit(): void {
@@ -87,15 +96,36 @@ export class GameScene implements Scene {
   }
 
   onPointer(e: ScenePointer): void {
-    if (e.type !== 'down' || this.result || !hudPauseHit(e.x, e.y)) return;
-    // The same press also started the stick.
-    input.releaseStick();
-    this.pauseWanted = true;
+    const w = this.world;
+    if (e.type !== 'down' || this.result || !w) return;
+    if (hudPauseHit(e.x, e.y)) {
+      this.pauseWanted = true;
+      return;
+    }
+    // Buttons are laid out in playfield coordinates; the pointer arrives in buffer ones.
+    const c = choiceAt(w, e.x, e.y - hudLayout().pfTop);
+    if (c) this.choice = c;
+  }
+
+  private bindKeys(): () => void {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      // Only while this scene is on top: the pause menu has its own keys.
+      if (flow.top() !== this) return;
+      const c = choiceForKey(e.code);
+      if (c) this.choice = c;
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }
 
   update(dt: number): void {
     const game = this.game;
     if (!game) return;
+    // There is no input module in this game: the scene hands the press to the sim.
+    game.world.input.choice = this.choice;
+    this.choice = null;
+    if (input.consumePause()) this.pauseWanted = true;
     game.step(dt);
     if (this.result) {
       this.pauseWanted = false;
@@ -113,22 +143,5 @@ export class GameScene implements Scene {
     r.ctx.fillStyle = '#000';
     r.ctx.fillRect(0, 0, r.width, r.height);
     game.render(r, alpha);
-    if (flags.debug) drawHitboxes(game.world, r);
   }
-}
-
-/** `?debug`: collision shapes straight from the sim, so a module can be seen before its art exists. */
-function drawHitboxes(w: World, r: Renderer): void {
-  r.circle(w.player.x, w.player.y, w.player.r, '#0ff');
-  w.fallers.each((f) => r.circle(f.x, f.y, f.r, f.kind === 'good' ? '#0f0' : '#f0f'));
-}
-
-/** `?sandbox` test keys (PLACEHOLDER): 1 drops a good faller on the player, 2 a bad one. */
-function bindSandboxKeys(w: World): () => void {
-  const onKey = (e: KeyboardEvent): void => {
-    if (e.code === 'Digit1') spawnFaller(w, 'good', w.player.x);
-    else if (e.code === 'Digit2') spawnFaller(w, 'bad', w.player.x);
-  };
-  window.addEventListener('keydown', onKey);
-  return () => window.removeEventListener('keydown', onKey);
 }

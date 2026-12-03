@@ -20,7 +20,7 @@ const mapper: PointerMapper = {
 function make(): { im: InputManager; intent: Intent } {
   const im = new InputManager();
   im.setMapper(mapper);
-  return { im, intent: { x: 0, y: 0, targetX: null, targetY: null, action: false } };
+  return { im, intent: { x: 0, y: 0, targetX: null, targetY: null, action: false, choice: null } };
 }
 
 afterEach(() => setInputSettingsProvider(() => DEFAULT_INPUT_SETTINGS));
@@ -31,7 +31,14 @@ describe('InputManager modes', () => {
     im.handleKey('ArrowLeft', true, false);
     im.writeIntent(intent);
     expect(im.mode).toBe('keys');
-    expect(intent).toEqual({ x: -1, y: 0, targetX: null, targetY: null, action: false });
+    expect(intent).toEqual({
+      x: -1,
+      y: 0,
+      targetX: null,
+      targetY: null,
+      action: false,
+      choice: null,
+    });
   });
 
   it('mouse movement switches to mouse and targets playfield coords', () => {
@@ -40,7 +47,13 @@ describe('InputManager modes', () => {
     im.handlePointer('move', 1, 'mouse', 200, 300);
     im.writeIntent(intent);
     expect(im.mode).toBe('mouse');
-    expect(intent).toEqual({ x: 0, y: 0, targetX: 100, targetY: 150 - OFFSET, action: false });
+    expect(intent).toMatchObject({
+      x: 0,
+      y: 0,
+      targetX: 100,
+      targetY: 150 - OFFSET,
+      action: false,
+    });
   });
 
   it('clamps the mouse target to the playfield', () => {
@@ -69,7 +82,14 @@ describe('InputManager modes', () => {
     im.handlePointer('move', 1, 'mouse', 200, 300);
     im.handleMouseLeave();
     im.writeIntent(intent);
-    expect(intent).toEqual({ x: 0, y: 0, targetX: null, targetY: null, action: false });
+    expect(intent).toEqual({
+      x: 0,
+      y: 0,
+      targetX: null,
+      targetY: null,
+      action: false,
+      choice: null,
+    });
   });
 
   it('touch spawns the stick in playfield coords and captures the pointer', () => {

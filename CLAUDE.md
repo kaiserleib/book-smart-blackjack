@@ -1,6 +1,6 @@
 # Book Smart Blackjack
 
-A mobile-first arcade game, developed in the browser and wrapped for iOS and Android with Capacitor. Built docs first, contracts before features, then self-contained tickets run in dependency waves by parallel subagents.
+A mobile-first blackjack trainer (basic strategy and card counting, taught in lessons with spaced repetition), developed in the browser and wrapped for iOS and Android with Capacitor. Built docs first, contracts before features, then self-contained tickets run in dependency waves by parallel subagents.
 
 **Read before working:**
 - `docs/design.md`: game design, numbers, content roster
@@ -8,16 +8,20 @@ A mobile-first arcade game, developed in the browser and wrapped for iOS and And
 - `docs/art-direction.md`: pixel art rules, palette, sprite id list
 - `tickets/README.md`: ticket index, dependency waves, rules for every ticket
 
-Code marked `PLACEHOLDER` is the scaffold's demo game. It shows the patterns and keeps the build green; the first build wave replaces it.
+Code marked `STUB` is a wave-0 stand-in: it names the ticket that fills it. Don't build on a stub's behavior; build on the contracts.
+
+This machine has no Node on the default PATH. Prefix commands with `export PATH=/Users/kaiser/actions-runner/externals/node24/bin:$PATH` if `node` is not found.
 
 ## Conventions
 - TypeScript strict. Vite. Vitest. No game framework. Canvas 2D at 240×400 logical px.
 - **All art is code.** Sprites are string-grid pixel maps compiled by `src/gfx/sprite.ts`. Don't add image or audio files.
+- **Each piece of world state has one writer** (`docs/tech-stack.md` → `World`). Read anything; write only your own.
 - **All sim randomness goes through `world.rng`.** Never call `Math.random()` inside `src/sim`, `src/game` or `src/content` (lint enforces this).
 - **No allocations in per-tick hot paths.** Use pools and scratch variables, and don't create closures, arrays or option objects per entity per frame.
 - **Tunables live in `src/content/`.** Systems read numbers from content definitions.
 - **Cross-module communication uses `world.events`.** Don't import another feature folder's internals. Import only from `engine/`, `sim/`, `gfx/`, `content/`, `platform/`, and a folder's `index.ts` exports.
-- **Contracts** (`src/sim/types.ts`, `src/sim/world.ts`, `src/engine/events.ts`, `src/gfx/renderer.ts`, `src/game/module.ts`) change only additively. Note any change in your ticket's "Contract changes" section.
+- **The book is in one place.** `src/content/book.ts` is the strategy chart, the hand classifier and the grader. Never restate a chart answer anywhere else in code; look it up.
+- **Contracts** (`src/sim/types.ts`, `src/sim/world.ts`, `src/engine/events.ts`, `src/gfx/renderer.ts`, `src/game/module.ts`, and the exported command signatures in `docs/tech-stack.md` → "Feature folders") change only additively. Note any change in your ticket's "Contract changes" section.
 - **The dev hooks and the bot interface are contracts too** (`docs/tech-stack.md` → "Dev hooks"): e2e, store screenshots and ad capture depend on them.
 - Pointer Events only for input, and mobile constraints always apply (see tech-stack.md, "Mobile-port requirements").
 - The game's name, slug and bundle id come from `game.config.json`. Don't hardcode them elsewhere.

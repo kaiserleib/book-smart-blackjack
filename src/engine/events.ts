@@ -1,4 +1,4 @@
-import type { FallerKind } from '../sim/types';
+import type { Action, HandResult, PromptKind, Suit, VigMood } from '../sim/types';
 
 type Listener<P> = (payload: P) => void;
 type ListenerMap<E> = { [K in keyof E]?: Listener<E[K]>[] };
@@ -45,17 +45,67 @@ export type NoPayload = Record<string, never>;
  * Positions are playfield px.
  */
 export interface GameEvents {
-  // --- PLACEHOLDER GAME (the first build wave replaces these with the real game's events) ---
-  /** The player touched a good faller. */
-  fallerCaught: { kind: FallerKind; x: number; y: number };
-  /** The player touched a bad faller and was not invulnerable. */
-  playerHit: { x: number; y: number };
   // --- Run flow ---
-  /** A run began (or was skipped to `time` seconds by a dev flag). */
+  /** A lesson began. `time` is the number of hands it was started with already counted (`?t=`). */
   runStarted: { time: number };
+  /** XP gained. `score` is the lesson's XP so far. */
   scoreChanged: { score: number; delta: number; x: number; y: number };
+  /** A strike, in a test. */
   lifeLost: { livesLeft: number };
+  /** The lesson ended: finished (true) or walked out on the third strike (false). */
   runOver: { victory: boolean };
+  // --- The table (emitted by the table module) ---
+  /** A fresh shoe. `burned` cards went straight to the tray, leaving `running` as the count. */
+  shuffled: { burned: number; running: number };
+  /** A round is starting. `item` is the cell the deal was stacked for, or -1 for a fair deal. */
+  handStarted: { item: number };
+  /** `hand` and `index` say where it lands (`hand` is 0 for the dealer). Face down: the hole card. */
+  cardDealt: {
+    to: 'player' | 'dealer';
+    hand: number;
+    index: number;
+    rank: number;
+    suit: Suit;
+    faceUp: boolean;
+  };
+  holeRevealed: { rank: number; suit: Suit };
+  insuranceOffered: NoPayload;
+  /** A decision was chosen and graded against the book. `item` 280 is the insurance offer. */
+  decisionGraded: {
+    item: number;
+    hand: number;
+    chosen: Action | 'insure' | 'noInsure';
+    correct: Action | 'insure' | 'noInsure';
+    right: boolean;
+  };
+  /** The active hand was split into two. */
+  handSplit: NoPayload;
+  /** `net` in bet units: +1.5 blackjack, +1 win, 0 push, -1 lose; doubled hands ±2. */
+  handSettled: { hand: number; result: HandResult; net: number };
+  /** Every hand is settled and the table is idle. `graded` and `wrong` count this round's decisions. */
+  roundOver: { net: number; graded: number; wrong: number; best: HandResult };
+  // --- The lesson (emitted by the lesson module) ---
+  /** Memory was updated for a graded item. `credit`: right with the book shut and no peek. */
+  itemGraded: { item: number; right: boolean; credit: boolean; from: number; to: number };
+  /** The book (or the count readout) opened or closed. `peek`: the player asked for it. */
+  bookToggled: { open: boolean; peek: boolean };
+  lessonProgress: { counted: number; target: number };
+  /** Vig should speak. `item`, `chosen`, `correct` fill a scold; `n` fills a count line. */
+  vigSays: {
+    mood: VigMood;
+    item?: number;
+    chosen?: Action | 'insure' | 'noInsure';
+    correct?: Action | 'insure' | 'noInsure';
+    n?: number;
+  };
+  /** Third strike: the walk-out is starting. `runOver` follows. */
+  walkedOut: NoPayload;
+  // --- Prompts (emitted by the count module) ---
+  promptOpened: { kind: PromptKind };
+  /** `chosen` is the value picked, or null on a timeout. */
+  promptAnswered: { kind: PromptKind; right: boolean; answer: number; chosen: number | null };
+  /** The prompt's feedback has finished and it has left the screen. */
+  promptClosed: { kind: PromptKind; right: boolean };
   // --- Presentation ---
   songRequested: { id: string };
   /** `pitch` multiplies the preset's frequencies (1 = as written). */

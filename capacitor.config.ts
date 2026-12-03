@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appId: 'com.comedy302.booksmartblackjack',
   appName: 'Book Smart Blackjack',
   webDir: 'dist',
-  backgroundColor: '#0d0221',
+  backgroundColor: '#082818',
   ios: {
     // The game handles safe areas itself through env(safe-area-inset-*).
     contentInset: 'never',

@@ -1,14 +1,30 @@
 import { fxModule } from '../gfx/fx';
-import { inputModule } from '../input';
+import { bookviewModule } from './bookview';
+import { controlsModule } from './controls';
+import { countModule } from './count';
 import { hudModule } from './hud';
+import { juiceModule } from './juice';
+import { lessonModule } from './lesson';
 import type { GameModule } from './module';
-import { placeholderModule } from './placeholder';
+import { tableModule } from './table';
+import { tableviewModule } from './tableview';
+import { vigModule } from './vig';
 
 /**
- * The simulation, in system order. Headless runs (tests, bots) use exactly these
- * and write `world.input` themselves. A feature ticket adds its module here once.
+ * The simulation, in system order: the director reads the press first (book, pacing),
+ * the table plays it, the count module answers prompts. Headless runs (tests, bots)
+ * use exactly these and write `world.input` themselves.
  */
-export const SIM_MODULES: readonly GameModule[] = [placeholderModule];
+export const SIM_MODULES: readonly GameModule[] = [lessonModule, tableModule, countModule];
 
-/** The game as played: input first, presentation after the sim. */
-export const MODULES: readonly GameModule[] = [inputModule, ...SIM_MODULES, fxModule, hudModule];
+/** The game as played: presentation after the sim. There is no stick: GameScene writes `input.choice`. */
+export const MODULES: readonly GameModule[] = [
+  ...SIM_MODULES,
+  tableviewModule,
+  bookviewModule,
+  controlsModule,
+  vigModule,
+  fxModule,
+  juiceModule,
+  hudModule,
+];

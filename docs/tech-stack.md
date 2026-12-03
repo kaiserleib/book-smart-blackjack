@@ -59,23 +59,25 @@ src/
   config.ts               GAME_NAME, GAME_VERSION, PRIVACY_URL (from game.config.json, package.json)
   engine/                 loop, display, scene stack, rng, pool, math, events (EventBus + GameEvents)
   sim/
-    types.ts              CONTRACT: constants, Intent, Body, entity types
-    world.ts              CONTRACT: World, RunState, System, DrawLayer, createWorld
-  content/                all tunables and data tables
+    types.ts              CONTRACT: Intent and Choice, Card, Hand, Table, Lesson, Prompt, Memory
+    world.ts              CONTRACT: World, RunState, System, DrawLayer, createWorld, createMemory
+  content/                all tunables and data tables: rules, book (the chart and the grader),
+                          course, srs, timing, xp, vig (lines)
   game/
     module.ts             CONTRACT: GameModule
     modules.ts            the ordered module list (SIM_MODULES, MODULES)
     game.ts               createGame / createHeadlessGame: wires modules, owns the tick
-    hud/                  HUD layout and drawing
-    placeholder/          PLACEHOLDER GAME (deleted by the first build wave)
+    cards/ srs/           pure logic: the rules engine and the scheduler
+    table/ lesson/ count/ the simulation: the round, the director, prompts
+    tableview/ bookview/ controls/ vig/ juice/ hud/   presentation
   gfx/                    renderer (CONTRACT: renderer.ts), sprites, sprite cache, fonts, palette, ui widgets
     fx/                   particles, popups, toasts, shake, hitstop: reacts to events only
   art/                    *.sprites.ts (sprite definitions), grid helpers
   audio/                  mixer, sfx presets, sequencer, songs/
-  input/                  keyboard, pointer, floating stick → Intent
+  input/                  keyboard and pointer plumbing (menus use it; the stick is unused here)
   meta/                   save schema, SaveStore, the app-wide save API
   ui/                     menu model, MenuScene base, drawing helpers, logo, settings model
-  scenes/                 Boot, Title, Game, Pause, Settings, Results, flow.ts (routing)
+  scenes/                 Boot, Title, Course, Book, Stats, Game, Pause, Settings, Results, flow.ts
   platform/               storage, haptics, lifecycle, orientation, store: web/ and capacitor/
   debug/                  URL flags, perf overlay
 tools/                    gallery and audio dev pages, PWA plugin, release and ad tooling
@@ -92,28 +94,51 @@ The contracts are `src/sim/types.ts`, `src/sim/world.ts`, `src/engine/events.ts`
 - The coordinator may land a contracts-first commit before a wave, so that every ticket in the wave codes against the same shapes.
 
 ### `Intent` (`sim/types.ts`)
-One tick of player intent: `x`, `y` (stick/keys vector), `targetX`, `targetY` (mouse: the playfield point to move toward, or null) and `action` (true on the tick of a tap, click or confirm key). The input module writes it; bots and tests write it directly.
+This game has one input: `world.input.choice`, a `Choice` (`hit`, `stand`, `double`, `split`, `book`, `next`, `insure`, `noInsure`, `opt0`…`opt4`) or null. `GameScene` writes it before each tick from taps (`choiceAt` in `game/controls`) and keys (`choiceForKey`); bots and tests write it directly; `game.step` clears it after the systems have run. A system that acts on a choice it is waiting for should treat any other choice as nothing. The scaffold's stick fields (`x`, `y`, `targetX`, `targetY`, `action`) are still on the type and unused: the input module is not in this game's module list.
 
 ### `World` (`sim/world.ts`)
-`tick`, `time`, `rng` (the only randomness in the sim), `events`, `input`, `phase`, `god`, `run` (`seed`, `score`, `lives`, `time`), `nextId()`, plus the game's entities (pools and singletons). `run.time` is the clock that pacing and scripts read, so that the "jump to moment" hook can set it.
+`tick`, `time`, `rng` (the only randomness in the sim), `events`, `input`, `phase` (`play` / `over`), `god` (strikes don't count), `run` (`seed`, `score` = XP this lesson, `lives` = strikes left, `time`), `nextId()`, `today` (the day number, injected so the sim never reads a clock), and four pieces of game state, each with one writer:
+
+| State | Type (`sim/types.ts`) | Writer |
+|---|---|---|
+| `world.table` | `Table`: phase, shoe, dealer, hands, legal actions, pending item, running count | `game/table` |
+| `world.lesson` | `Lesson`: the spec, counted hands, decisions, book open / peeked, streak, misses | `game/lesson` |
+| `world.memory` | `Memory`: strength, due day, seen, wrong for each of 281 items | `game/lesson` (through `game/srs` functions) |
+| `world.prompt` | `Prompt`: the count check or tag on screen | `game/count` |
+| `world.run`, `world.phase` | | `game/lesson` |
+| `world.input` | | `GameScene`, or the bot / test |
+
+Everyone may read everything. `WorldOptions`: `seed`, `god`, `lessonId`, `spec` (overrides the table's spec; Daily Review), `memory` (copied), `today`.
 
 ### Modules (`game/module.ts`, `game/modules.ts`)
-Every feature is a `GameModule` exported from its folder's `index.ts`: an optional `init(world)` to subscribe to events, `systems` that run each tick, and `layers` that draw. `SIM_MODULES` is the simulation in system order; headless runs use exactly these. `MODULES` adds input in front and presentation (fx, HUD) behind. `createGame()` (`game/game.ts`) is the only place the order is applied and pools are compacted.
+Every feature is a `GameModule` exported from its folder's `index.ts`: an optional `init(world)` to subscribe to events, `systems` that run each tick, and `layers` that draw. `SIM_MODULES` is the simulation in system order; headless runs use exactly these. `MODULES` adds presentation behind. `createGame()` (`game/game.ts`) is the only place the order is applied. Every module is already listed (wave 0 put a stub in each folder), so a ticket fills its folder and never edits `modules.ts`.
 
-**System order** (= module order), as it stands: input → *placeholder (player → spawn → fallers)* → fx → hud. Replace the middle with the real game's order and write it here.
+**System order** (= module order): `lesson` (the director: reads `book`, paces the lesson) → `table` (the round) → `count` (prompts). Presentation after: `tableview`, `bookview`, `controls`, `vig`, `fx`, `juice`, `hud`.
 
-**Draw z:** fx shake −1, background 0, entities 40, player 60, fx 70, stick 90, fx overlay (toasts) 95, HUD 100.
+**Draw z:** table felt 0, tray and shoe 10, cards 40, Vig 50, book panel 60, controls 65, fx 70, stamps and ticks 75, walk-out spotlight 90, fx overlay (toasts) 95, HUD 100.
 
-### Who owns which state
-| State | Writer |
-|---|---|
-| `world.input` | input module (or the bot / test) |
-| `world.run.time`, `world.phase` | *placeholder; the director in a real game* |
-| `world.run.score`, `world.run.lives` | *placeholder; the rules module in a real game* |
-| *each pool* | *its module; others spawn through an exported function* |
+### Feature folders
+
+| Folder | Owns | Commands it exports (everything else goes through events) |
+|---|---|---|
+| `game/cards` | pure rules engine: shoe, legal actions, dealer rule, settling | functions only |
+| `game/srs` | pure scheduler: grading a memory, pools, drawing a cell, cell → ranks | functions only |
+| `game/table` | `world.table` and the round's state machine | `newShoe(w, burn)`, `requestDeal(w, plan)`, `abandonRound(w)`, `DealPlan`, `FAIR_DEAL` |
+| `game/lesson` | the director: `world.lesson`, `world.memory`, `world.run`, `world.phase` | `startRun(w, startCounted)`, `cashOut(w)`, `summarize(w, completed)` |
+| `game/count` | `world.prompt` | `openPrompt(w, req)` |
+| `game/tableview` | drawing the table and cards | — |
+| `game/bookview` | the in-run book panel | — |
+| `game/controls` | buttons: drawing and hit-testing | `choiceAt(w, x, y)`, `choiceForKey(code)` |
+| `game/vig` | Vig and his speech bubble | — |
+| `game/juice` | stamps, ticks, spotlight, chip cascade | — |
+| `game/hud` | top row: progress, strikes, pause | `hudLayout()`, `hudPauseHit(x, y)` |
+
+How a round flows between them: the director calls `requestDeal` → the table emits `handStarted`, `cardDealt`…, waits in `player` for an action, grades it with `content/book.ts` and emits `decisionGraded` → the director updates memory, XP and strikes and emits `itemGraded`, `scoreChanged`, `lifeLost`, `vigSays` → the table plays the dealer and emits `handSettled` and `roundOver` → the director either calls `openPrompt` (and waits for `promptClosed`) or asks for the next deal, or ends the lesson with `runOver`.
 
 ### `GameEvents` (`engine/events.ts`)
-Modules talk through `world.events`. Generic events in the scaffold: `runStarted`, `scoreChanged`, `lifeLost`, `runOver`, `songRequested`, `sfx { id, x?, pitch? }`, `shake`, `hitstop`, `haptic`, `toast`, `pauseRequested`. The placeholder adds `fallerCaught` and `playerHit`. Dispatch is **synchronous**; release pooled objects with `pool.release()` (compaction happens at the end of the tick). `tests/ids.test.ts` checks every event has an emitter and a listener, and `tests/sim/harness.ts` lists them all (`EVENT_TYPES`): add new events to both.
+Modules talk through `world.events`. Dispatch is **synchronous**. Read the file: every event has a comment. Run flow: `runStarted`, `scoreChanged`, `lifeLost`, `runOver`. Table: `shuffled`, `handStarted`, `cardDealt`, `holeRevealed`, `insuranceOffered`, `decisionGraded`, `handSplit`, `handSettled`, `roundOver`. Lesson: `itemGraded`, `bookToggled`, `lessonProgress`, `vigSays`, `walkedOut`. Prompts: `promptOpened`, `promptAnswered`, `promptClosed`. Presentation: `songRequested`, `sfx`, `shake`, `hitstop`, `haptic`, `toast`, `pauseRequested`.
+
+`tests/ids.test.ts` audits ids across the source and `tests/sim/harness.ts` lists every event (`EVENT_TYPES`): add new events to both. While the game is being built, the audit's `BUILDING` flag lets an event or a sound exist before anything uses it; the integration ticket turns it off.
 
 ### `Renderer` (`gfx/renderer.ts`)
 `sprite(id, x, y, opts?)`, `rect`, `text(str, x, y, { color, align, shadow, font })`, `circle`, plus `offsetY`, `shakeX/Y`, `width`, `height` and the raw `ctx`. Sprite positions are centers, rounded to whole pixels at draw time. A missing sprite id draws nothing.
@@ -126,7 +151,8 @@ All tunables live in `src/content/*.ts` as typed `const` records, never inside s
 - Import only from `engine/`, `sim/`, `gfx/`, `content/`, `platform/`, and another folder's `index.ts`. Never another feature's internals.
 - All sim randomness comes from `world.rng`. `Math.random()` is banned in `src/sim`, `src/game`, `src/content` by lint (`tests/lint-rules.test.ts` proves the rule fires). Presentation code uses its own rng (`createRng(seed + '#fx')`), so drawing can never change the sim.
 - The sim runs without a DOM: nothing under `src/sim`, `src/content` or a module's systems may touch `window`, `document` or a canvas at import time or in `update`. Drawing code only runs from `layers`.
-- Set `prevX/prevY` at the start of your system's tick for anything you move; draw with `lerp(prev, cur, alpha)`.
+- Card positions are presentation: the sim knows which cards are where in a hand, not where they are on screen. `tableview` animates from events.
+- Time in the sim is `dt` accumulated into state (`table.phaseT`, `prompt.t`); never a wall clock. The day comes from `world.today`.
 - Per-world module state goes in a `WeakMap<World, State>` (or on the world, as a contract change), never in module-level variables: tests build many worlds.
 - Sounds: `world.events.emit('sfx', { id, x })`. Ids are the keys of `SFX` in `src/audio/presets.ts`; an unknown id warns once and is silent, so an id can be emitted before its preset lands.
 - Songs: `world.events.emit('songRequested', { id })` (ids: `src/audio/songs/index.ts`). Song format: one step string per channel (`p1`, `p2`, `tri`, `noise`), notes like `C4`, `.` rest, `-` hold; see `src/audio/songs/theme.ts`.
@@ -141,10 +167,12 @@ Parsed in `src/debug/flags.ts`. Dev builds only, except `?seed`.
 |---|---|
 | `?debug` | Hitboxes and the perf readout (FPS, ticks/s, sim / render / frame ms, entity and particle counts) |
 | `?perf` | `window.__perf` without drawing anything extra (`?debug` implies it) |
-| `?god` | The player can't be hurt (`world.god`) |
+| `?god` | Strikes don't count (`world.god`) |
 | `?seed=XXXX` | Seed for the run's RNG (works in production builds too) |
-| `?t=N` | **Jump to moment:** boot straight into a run, `N` seconds in (`flow.launch({ startT })` → `startRun(world, startT)`). Store screenshots and ad capture depend on it; a game with levels adds `?level=` beside it and makes the skip restore whatever a level script would have done by then |
-| `?sandbox` | Boot straight into a run with the feature tickets' test keys live (placeholder: `1` / `2` drop a faller on the player) |
+| `?lesson=ID` | Boot straight into that lesson (ids in `src/content/course.ts`: `u1-open` … `u11-test`, `review`, `floor`) |
+| `?t=N` | **Jump to moment:** start the lesson with `N` hands already counted (`flow.launch({ lessonId, startT })` → `startRun(world, startT)`), so `?lesson=u1-open&t=19` is one hand from the results. Store screenshots and ad capture depend on it |
+| `?day=N` | Shift today's day number by `N` days (streaks, due dates) |
+| `?sandbox` | Boot straight into the Floor |
 | `?save=fresh` / `?save=all` | A throwaway in-memory save: a new player, or one who has everything (`src/ui/debugSaves.ts`). The stored save is untouched |
 | `?mute` | Start with audio muted |
 | `?h=480` | Force the logical buffer height (400..520), for HUD layout checks |
@@ -155,21 +183,21 @@ On `window` in dev builds (`src/main.ts`). **This is a contract**: `e2e/helpers.
 
 | Hook | Shape |
 |---|---|
-| `__scene.name()` | Class name of the top scene: `'BootScene'`, `'TitleScene'`, `'GameScene'`, `'PauseOverlay'`, `'SettingsOverlay'`, `'ResultsOverlay'` |
+| `__scene.name()` | Class name of the top scene: `'BootScene'`, `'TitleScene'`, `'CourseScene'`, `'BookScene'`, `'StatsScene'`, `'GameScene'`, `'PauseOverlay'`, `'SettingsOverlay'`, `'ResultsOverlay'` |
 | `__scene.depth()` | Scenes on the stack |
 | `__scene.items()` | The top menu's items: `{ id, x, y, w, h, cssX, cssY }[]` (buffer px, plus the CSS-px centre to click); `[]` outside menus |
-| `__scene.flow` | The scene router (`flow.launch({ seed, startT })`, `flow.title()`…) |
+| `__scene.flow` | The scene router (`flow.launch({ lessonId, seed, startT })`, `flow.title()`, `flow.course()`…) |
 | `__game.world` | The running `World`, also under a pause or results overlay; `null` in menus |
 | `__game.pause()` | `{ cssX, cssY }`: centre of the HUD pause button |
 | `__perf()` | With `?perf` or `?debug`: the last one-second window (`fps`, `tps`, `sim`, `render`, `frame` ms and maxima), `entities`, `particles`, and `run` (totals since `__perf.reset()`) |
 
-**Bot contract** (`tests/sim/bots.ts`, also loaded in the browser by `tools/autopilot.mjs` via `import('/tests/sim/bots.ts')`, so it must not import Node or Vitest): `Bot { name, god, start(w), decide(w) }`, `idleBot()`, `dodgerBot(skill?)`, `godBot(skill?)`, `SKILLS { novice, typical, expert }`. A bot writes `world.input` in `decide` and draws randomness only from its own rng. The autopilot replaces `input.writeIntent` with a function that calls `bot.decide(world)`.
+**Bot contract** (`tests/sim/bots.ts`, also loaded in the browser by `tools/autopilot.mjs` via `import('/tests/sim/bots.ts')`, so it must not import Node or Vitest): `Bot { name, god, start(w), decide(w) }`, `idleBot()`, `bookBot()`, `godBot()`, `SKILLS { novice, typical, expert }`. A bot writes `world.input.choice` in `decide` and draws randomness only from its own rng. In the browser, anything that wants a bot on the controls writes `world.input.choice` just before the tick (GameScene writes it from its own pending press, so a tool sets `GameScene.current`'s pending choice through `__game.press(choice)`, added by the integration ticket).
 
 ## Testing
 
 - Pure logic gets Vitest unit tests beside the source.
-- `createHeadlessGame()` (`src/game/game.ts`) builds a DOM-free game: write `game.world.input`, call `game.step(1/60)`, assert on state and events (`src/game/placeholder/placeholder.test.ts` is the pattern).
-- `tests/sim/harness.ts`: `runSim(seed, bot, seconds, opts?)` plays a run and returns the event log, a determinism hash, the outcome and stats; `createSimWorld(seed)` builds the world as GameScene does. Balance and playthrough tests build on these.
+- `createHeadlessGame()` (`src/game/game.ts`) builds a DOM-free game: write `game.world.input.choice`, call `game.step(1/60)`, assert on state and events. `createWorld({ lessonId, memory, today })` plus a module's own functions is enough for most unit tests.
+- `tests/sim/harness.ts`: `runSim(seed, bot, seconds, { lessonId, memory, today, startT })` plays a lesson and returns the event log, a determinism hash, the outcome, stats and the memory coming out; `createSimWorld(seed, opts)` builds the world as GameScene does. Balance and playthrough tests build on these.
 - `tests/ids.test.ts` audits event, sfx, song and sprite ids across the source.
 - `e2e/smoke.spec.ts`: boots, reaches the title, starts a run by touch, pauses and resumes, reaches results, with no console errors.
 

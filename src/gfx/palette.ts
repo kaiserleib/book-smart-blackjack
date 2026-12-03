@@ -91,6 +91,46 @@ export const CHROME = ramp5('#20244c', '#4a5078', '#9aa6c8', '#ccd4ec', '#f0f4ff
 /** Dull, unlit metal. */
 export const STEEL = ramp5('#18182c', '#343850', '#585e78', '#8088a0', '#b0b8c8');
 
+// --- Book Smart Blackjack (docs/art-direction.md → Palette) ---
+/** Table felt and backgrounds. */
+export const FELT = ramp5('#082818', '#0c3c28', '#10583c', '#18784c', '#30a070');
+/** Rail, shoe, book cover. */
+export const WOOD = ramp5('#281008', '#50240c', '#884818', '#b87030', '#e0a860');
+/** Rail trim, gold, the split action, mastered cells. */
+export const BRASS = ramp5('#402800', '#906000', '#d8a020', '#f8d058', '#fff4b8');
+/** Vig's vest, the stand action, panels. */
+export const BURGUNDY = ramp5('#30040c', '#600c1c', '#981830', '#c84058', '#f09098');
+/** Cards, the hit action, text. */
+export const CREAM = ramp5('#403828', '#a09070', '#e8dcc0', '#f8f0d8', '#fffff0');
+/** Vig's feathers, the card back's pattern. */
+export const CROW = ramp5('#080810', '#181828', '#303048', '#505878', '#8890b0');
+/** Mistakes only. */
+export const ALERT = ramp5('#500000', '#a00808', '#e82020', '#ff6858', '#ffc0b0');
+/** Right answers. */
+export const OKAY = ramp5('#084018', '#108830', '#30d058', '#88f098', '#d8ffd8');
+/** The double action. */
+export const DENIM = ramp5('#081840', '#183878', '#3870c8', '#78a8f0', '#d0e4ff');
+
+/** Black suits and text on cream. */
+export const INK = snes('#101018');
+/** Red suits. */
+export const CARD_RED = snes('#c81828');
+/** Shadows on felt. */
+export const SHADE = snes('#041810');
+
+/** One ramp per action: the buttons and the chart use the same colours. */
+export const ACTION_RAMPS = { hit: CREAM, stand: BURGUNDY, double: DENIM, split: BRASS } as const;
+
+/** Heat-map tint by strength, 0 (new) to 5 (mastered). */
+export const STRENGTH_TINTS: readonly string[] = [
+  FELT.base,
+  snes('#803028'),
+  snes('#c06820'),
+  snes('#d8b020'),
+  snes('#f0d870'),
+  BRASS.light,
+];
+
 /** Background darks. Backgrounds stay under ~35% brightness so sprites pop. */
 export const VOID = ramp({
   void: '#0d0221',
@@ -149,5 +189,14 @@ export const RAMPS: Readonly<Record<string, Ramp>> = {
   VOID,
   HUES,
   UI,
-  MISC: { OUTLINE, WHITE, BLACK },
+  FELT,
+  WOOD,
+  BRASS,
+  BURGUNDY,
+  CREAM,
+  CROW,
+  ALERT,
+  OKAY,
+  DENIM,
+  MISC: { OUTLINE, WHITE, BLACK, INK, CARD_RED, SHADE },
 };

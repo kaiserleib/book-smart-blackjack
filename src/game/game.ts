@@ -39,9 +39,9 @@ export function createGame(opts: GameOptions = {}): Game {
       world.tick++;
       world.time += dt;
       for (let i = 0; i < systems.length; i++) (systems[i] as System).update(world, dt);
-      // Cleanup: pools compact once per tick, after every system has run.
-      world.fallers.compact();
+      // Presses are edges: one tick each.
       world.input.action = false;
+      world.input.choice = null;
     },
     render(r, alpha) {
       for (let i = 0; i < layers.length; i++) (layers[i] as DrawLayer).draw(world, r, alpha);
