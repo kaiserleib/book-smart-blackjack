@@ -1,13 +1,17 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { INSURANCE_ITEM } from '../../content/book';
 import { createRng } from '../../engine/rng';
 import { createGame, createHeadlessGame, type Game } from '../../game/game';
 import { MODULES, SIM_MODULES } from '../../game/modules';
+import { juiceFor, juiceModule } from '../../game/juice';
 import { startRun } from '../../game/lesson';
 import { platform, setPlatform, type HapticKind } from '../../platform';
+import { setTable } from '../../sim/fixtures';
 import { WORLD_H } from '../../sim/types';
 import { createWorld, type World } from '../../sim/world';
 import { HUES, WHITE } from '../palette';
 import type { Renderer } from '../renderer';
+import { DEALER_X, DEALER_Y, HAND_Y, handX } from './fxSystem';
 import { Fx, fxFor, fxModule, hapticsAreEnabled, setHapticsEnabled, setHitstopSink } from './index';
 import { HITSTOP_MAX, HitstopGate, requestHitstop } from './hitstop';
 import { PARTICLE_CAPACITY, PK, ParticlePool, RAMP, SPARK_SOFT_CAP } from './particles';
@@ -208,22 +212,44 @@ describe('ScorePopups', () => {
 });
 
 describe('Fx reactions', () => {
-  it('a right decision: a ring, sparks and a light haptic', () => {
+  it('a right decision: a small ring and five sparks at the hand', () => {
     const log: string[] = [];
     const { w, fx } = setup(log);
     w.events.emit('decisionGraded', RIGHT);
     expect(countKind(fx.particles, PK.ring)).toBe(1);
     expect(countKind(fx.particles, PK.spark)).toBe(5);
-    expect(log).toEqual(['haptic light']);
+    expect(fx.particles.x[0]).toBe(handX(0, 1));
+    expect(fx.particles.y[0]).toBe(HAND_Y);
+    expect(fx.particles.ramp[0]).toBe(RAMP.brass);
+    // The haptic is the juice module's.
+    expect(log).toEqual([]);
   });
 
-  it('a wrong decision: shards, a ring and a short hitstop', () => {
+  it('a wrong decision: six alert shards and a short hitstop', () => {
     const log: string[] = [];
     const { w, fx } = setup(log);
     w.events.emit('decisionGraded', WRONG);
     expect(countKind(fx.particles, PK.shard)).toBe(6);
-    expect(countKind(fx.particles, PK.ring)).toBe(1);
+    expect(fx.particles.count).toBe(6);
+    expect(fx.particles.ramp[0]).toBe(RAMP.alert);
     expect(log).toEqual(['hitstop 0.06']);
+  });
+
+  it('aims at the split hand that was graded, and at the dealer for insurance', () => {
+    const { w, fx } = setup();
+    setTable(w, {
+      dealer: [1, 6],
+      hands: [
+        [8, 3],
+        [8, 5],
+      ],
+    });
+    w.events.emit('decisionGraded', { ...RIGHT, hand: 1 });
+    expect(fx.particles.x[0]).toBe(handX(1, 2));
+    fx.clear();
+    w.events.emit('decisionGraded', { ...RIGHT, item: INSURANCE_ITEM });
+    expect(fx.particles.x[0]).toBe(DEALER_X);
+    expect(fx.particles.y[0]).toBe(DEALER_Y);
   });
 
   it('scoreChanged: a +N popup; none for zero', () => {
@@ -345,8 +371,11 @@ describe('fx never changes the sim', () => {
     expect(SIM_MODULES).not.toContain(fxModule);
   });
 
-  it('1200 ticks with fx attached match a headless run exactly', () => {
-    const withFx = createGame({ seed: 'determinism', modules: [...SIM_MODULES, fxModule] });
+  it('1200 ticks with fx and juice attached match a headless run exactly', () => {
+    const withFx = createGame({
+      seed: 'determinism',
+      modules: [...SIM_MODULES, fxModule, juiceModule],
+    });
     const headless = createHeadlessGame({ seed: 'determinism' });
     const fx = fxFor(withFx.world);
     expect(fx).toBeDefined();
@@ -355,6 +384,8 @@ describe('fx never changes the sim', () => {
     run(headless, 1200);
     // The fx really ran: otherwise this test proves nothing.
     expect(fx!.particles.spawned).toBeGreaterThan(10);
+    expect(juiceFor(withFx.world)).toBeDefined();
+    expect(juiceFor(headless.world)).toBeUndefined();
     expect(snapshot(withFx)).toBe(snapshot(headless));
   });
 });

@@ -1,6 +1,8 @@
+import { INSURANCE_ITEM } from '../../src/content/book';
 import { CanvasRenderer } from '../../src/gfx/canvasRenderer';
 import { Fx } from '../../src/gfx/fx';
 import { FELT } from '../../src/gfx/palette';
+import { setTable } from '../../src/sim/fixtures';
 import { WORLD_H, WORLD_W } from '../../src/sim/types';
 import { createWorld, type World } from '../../src/sim/world';
 import { el, pixelCanvas, registerGallerySection } from '../galleryRegistry';
@@ -8,30 +10,48 @@ import { el, pixelCanvas, registerGallerySection } from '../galleryRegistry';
 const DT = 1 / 60;
 
 /** Each button fires the events a gameplay module would; `n` counts presses to vary them. */
+const ONE_HAND = { dealer: [10, 6], hands: [[10, 6]] } as const;
+const SPLIT = {
+  dealer: [1, 6],
+  hands: [
+    [8, 3],
+    [8, 5],
+  ],
+} as const;
+const RIGHT = { item: 84, hand: 0, chosen: 'hit', correct: 'hit', right: true } as const;
+const WRONG = { item: 84, hand: 0, chosen: 'stand', correct: 'hit', right: false } as const;
+
+/** Each button fires the events a gameplay module would; `n` counts presses to vary them. */
 const ACTIONS: readonly (readonly [string, (w: World, n: number) => void])[] = [
   [
     'right',
     (w, n) => {
-      w.events.emit('decisionGraded', {
-        item: 84,
-        hand: 0,
-        chosen: 'hit',
-        correct: 'hit',
-        right: true,
-      });
+      setTable(w, ONE_HAND);
+      w.events.emit('decisionGraded', RIGHT);
       w.events.emit('scoreChanged', { score: 0, delta: [2, 5, 10][n % 3]!, x: 120, y: 160 });
+    },
+  ],
+  [
+    'right (split, hand 2)',
+    (w) => {
+      setTable(w, SPLIT);
+      w.events.emit('decisionGraded', { ...RIGHT, hand: 1 });
     },
   ],
   [
     'wrong',
     (w) => {
-      w.events.emit('decisionGraded', {
-        item: 84,
-        hand: 0,
-        chosen: 'stand',
-        correct: 'hit',
-        right: false,
-      });
+      setTable(w, ONE_HAND);
+      w.events.emit('decisionGraded', WRONG);
+      // The juice module's part, so the shards are seen with the shake they come with.
+      w.events.emit('shake', { mag: 3, dur: 0.25 });
+    },
+  ],
+  [
+    'wrong (insurance)',
+    (w) => {
+      setTable(w, SPLIT);
+      w.events.emit('decisionGraded', { ...WRONG, item: INSURANCE_ITEM });
       w.events.emit('shake', { mag: 3, dur: 0.25 });
     },
   ],
@@ -43,7 +63,7 @@ registerGallerySection('FX', (root, g) => {
   root.append(
     el('p', {
       class: 'label',
-      text: 'Every fx reaction, fired by hand. Shake moves the whole playfield; toasts stay put.',
+      text: 'Every fx reaction, fired by hand: brass ring and sparks at the hand for a right decision, alert shards for a wrong one (at the dealer for insurance). Shake moves the whole playfield; toasts stay put. Stamps, ticks and the rest are in the Juice section.',
     }),
   );
   const w = createWorld({ seed: 'gallery' });
