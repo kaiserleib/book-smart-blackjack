@@ -5,6 +5,7 @@ import { DebugOverlay } from './debug/overlay';
 import { Display } from './engine/display';
 import { Loop } from './engine/loop';
 import { SceneManager } from './engine/scene';
+import { ACTION_RECTS, BOOK_ZONE, INSURANCE_RECTS, optionRect, type Rect } from './game/controls';
 import { hintChoice } from './game/hint';
 import { hudLayout, setHudViewport } from './game/hud';
 import { CanvasRenderer } from './gfx/canvasRenderer';
@@ -14,7 +15,7 @@ import { getSettings, onSaveChange } from './meta';
 import { platform, requestPersistentStorage } from './platform';
 import { registerServiceWorker, selectPlatform } from './platform/select';
 import { flow, initFlow } from './scenes/flow';
-import type { Choice } from './sim/types';
+import { ACTIONS, type Choice } from './sim/types';
 import { GameScene } from './scenes/GameScene';
 import { applySettings, bindWasdNav, isUiScene, MenuScene, setMinHitSize } from './ui';
 
@@ -86,6 +87,46 @@ if (import.meta.env.DEV) {
     hint: (): Choice | null => {
       const w = currentWorld();
       return w ? hintChoice(w) : null;
+    },
+    /**
+     * What a tap can press right now: the prompt's options, or the insurance pair, or the
+     * four actions (`enabled` when legal), and the book zone. Rects in buffer px, with the
+     * CSS-px centre to tap and the CSS-px size. `[]` in menus.
+     */
+    buttons: () => {
+      const w = currentWorld();
+      if (!w) return [];
+      const l = display.layout;
+      const top = hudLayout().pfTop;
+      const k = l.scale / l.dpr;
+      const out: object[] = [];
+      const add = (id: Choice, r: Rect, enabled: boolean): void => {
+        out.push({
+          id,
+          enabled,
+          x: r.x,
+          y: r.y + top,
+          w: r.w,
+          h: r.h,
+          cssX: css(r.x + r.w / 2, l.destX),
+          cssY: css(r.y + top + r.h / 2, l.destY),
+          cssW: r.w * k,
+          cssH: r.h * k,
+        });
+      };
+      const p = w.prompt;
+      const t = w.table;
+      if (p.open) {
+        const n = Math.min(p.options.length, 5);
+        for (let i = 0; i < n; i++) add(`opt${i}` as Choice, optionRect(i, n), p.chosen === -1);
+      } else if (t.phase === 'insurance') {
+        add('insure', INSURANCE_RECTS.insure, true);
+        add('noInsure', INSURANCE_RECTS.noInsure, true);
+      } else {
+        for (const a of ACTIONS) add(a, ACTION_RECTS[a], t.phase === 'player' && t.legal[a]);
+      }
+      add('book', BOOK_ZONE, true);
+      return out;
     },
     /** CSS-px centre of the HUD's pause button. */
     pause: () => {
