@@ -1,9 +1,10 @@
 // Persistent save format. Pure data + validation; no I/O.
+import { ITEM_COUNT } from '../content/book';
+import { LESSONS, UNITS } from '../content/course';
+import { SRS } from '../content/srs';
+import type { Memory } from '../sim/types';
 
-export const SAVE_VERSION = 1;
-
-export const STICK_RADIUS_SCALE_MIN = 0.5;
-export const STICK_RADIUS_SCALE_MAX = 2;
+export const SAVE_VERSION = 2;
 
 export interface Settings {
   /** Volume 0..1. */
@@ -11,27 +12,44 @@ export interface Settings {
   /** Volume 0..1. */
   sfxVolume: number;
   haptics: boolean;
-  /** Virtual stick alpha 0..1. */
-  stickOpacity: number;
-  /** Multiplier on the stick's base radius. */
-  stickRadiusScale: number;
 }
 
-// PLACEHOLDER progress and stats: the save ticket replaces these with the real game's
-// (levels, unlocks, currency). Keep the pattern: plain data, every field normalized.
 export interface Progress {
-  /** Best score of any run. */
+  /** Ids of finished lessons, in course order (`review` is never listed). */
+  lessons: string[];
+  /** Ids of units whose test is passed, in course order. */
+  tests: string[];
+  xp: number;
+  /** Longest run of right answers on the Floor. */
+  floorBest: number;
+  // SHIM (T19 removes): the scaffold's title screen reads this; it mirrors `xp`.
   highScore: number;
 }
 
+export interface Streak {
+  current: number;
+  best: number;
+  /** Day number of the last finished lesson; 0 for a new player. */
+  lastDay: number;
+}
+
 export interface SaveStats {
-  runs: number;
+  /** Lessons finished (replays count). */
+  lessons: number;
+  decisions: number;
+  right: number;
+  /** Count checks answered. */
+  checks: number;
+  checksRight: number;
 }
 
 export interface SaveData {
   version: number;
   settings: Settings;
+  /** One entry per item (length ITEM_COUNT). Copy it (`copyMemory`) before changing it. */
+  memory: Memory;
   progress: Progress;
+  streak: Streak;
   stats: SaveStats;
 }
 
@@ -39,17 +57,17 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   musicVolume: 0.7,
   sfxVolume: 0.8,
   haptics: true,
-  stickOpacity: 0.5,
-  stickRadiusScale: 1,
 });
 
+/** Lessons that can be finished, in course order (the Floor last). */
+export const COURSE_LESSON_IDS: readonly string[] = UNITS.flatMap((u) => u.lessons);
+/** Units that have a test, in course order. */
+export const TEST_UNIT_IDS: readonly string[] = UNITS.filter((u) =>
+  u.lessons.some((id) => LESSONS[id]?.kind === 'test'),
+).map((u) => u.id);
+
 export function createDefaultSave(): SaveData {
-  return {
-    version: SAVE_VERSION,
-    settings: { ...DEFAULT_SETTINGS },
-    progress: { highScore: 0 },
-    stats: { runs: 0 },
-  };
+  return normalize({});
 }
 
 export class SaveFormatError extends Error {}
@@ -68,6 +86,7 @@ function clamped(v: unknown, fallback: number, min: number, max: number): number
   return typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
 }
 
+/** Unknown fields (the scaffold's stick settings among them) are dropped. */
 export function normalizeSettings(v: unknown): Settings {
   const s = isObj(v) ? v : {};
   const d = DEFAULT_SETTINGS;
@@ -75,26 +94,80 @@ export function normalizeSettings(v: unknown): Settings {
     musicVolume: clamped(s.musicVolume, d.musicVolume, 0, 1),
     sfxVolume: clamped(s.sfxVolume, d.sfxVolume, 0, 1),
     haptics: typeof s.haptics === 'boolean' ? s.haptics : d.haptics,
-    stickOpacity: clamped(s.stickOpacity, d.stickOpacity, 0, 1),
-    stickRadiusScale: clamped(
-      s.stickRadiusScale,
-      d.stickRadiusScale,
-      STICK_RADIUS_SCALE_MIN,
-      STICK_RADIUS_SCALE_MAX,
-    ),
+  };
+}
+
+function counts(v: unknown, max: number): number[] {
+  const src: unknown[] = Array.isArray(v) ? v : [];
+  const out = new Array<number>(ITEM_COUNT);
+  for (let i = 0; i < ITEM_COUNT; i++) out[i] = Math.min(max, count(src[i], 0));
+  return out;
+}
+
+/** A valid, independent Memory from anything: arrays padded or cut to ITEM_COUNT. */
+export function normalizeMemory(v: unknown): Memory {
+  const m = isObj(v) ? v : {};
+  return {
+    strength: counts(m.strength, SRS.maxStrength),
+    due: counts(m.due, Infinity),
+    seen: counts(m.seen, Infinity),
+    wrong: counts(m.wrong, Infinity),
+  };
+}
+
+/** The members of `known` found in `v`, in `known`'s order: unknown ids and repeats drop out. */
+function idList(v: unknown, known: readonly string[]): string[] {
+  const src: unknown[] = Array.isArray(v) ? v : [];
+  return known.filter((id) => src.includes(id));
+}
+
+export function normalizeProgress(v: unknown): Progress {
+  const p = isObj(v) ? v : {};
+  const lessons = new Set(idList(p.lessons, COURSE_LESSON_IDS));
+  const tests = new Set(idList(p.tests, TEST_UNIT_IDS));
+  // A finished test is a passed test and the other way round, so unlocks can't disagree.
+  for (const u of TEST_UNIT_IDS) {
+    const testId = `${u}-test`;
+    if (lessons.has(testId)) tests.add(u);
+    else if (tests.has(u)) lessons.add(testId);
+  }
+  const xp = count(p.xp, 0);
+  return {
+    lessons: COURSE_LESSON_IDS.filter((id) => lessons.has(id)),
+    tests: TEST_UNIT_IDS.filter((id) => tests.has(id)),
+    xp,
+    floorBest: count(p.floorBest, 0),
+    highScore: xp,
   };
 }
 
 /** Coerces any object into a valid SaveData: bad fields defaulted, unknown fields dropped. */
 export function normalize(raw: unknown): SaveData {
   const r = isObj(raw) ? raw : {};
-  const progress = isObj(r.progress) ? r.progress : {};
+  const streak = isObj(r.streak) ? r.streak : {};
   const stats = isObj(r.stats) ? r.stats : {};
+  const current = count(streak.current, 0);
+  const decisions = count(stats.decisions, 0);
+  const checks = count(stats.checks, 0);
   return {
     version: SAVE_VERSION,
     settings: normalizeSettings(r.settings),
-    progress: { highScore: count(progress.highScore, 0) },
-    stats: { runs: count(stats.runs, 0) },
+    memory: normalizeMemory(r.memory),
+    // A v1 (scaffold) save has only `highScore` and `runs` here, which are not read:
+    // it loads as a new player who keeps their settings.
+    progress: normalizeProgress(r.progress),
+    streak: {
+      current,
+      best: Math.max(current, count(streak.best, 0)),
+      lastDay: count(streak.lastDay, 0),
+    },
+    stats: {
+      lessons: count(stats.lessons, 0),
+      decisions,
+      right: Math.min(decisions, count(stats.right, 0)),
+      checks,
+      checksRight: Math.min(checks, count(stats.checksRight, 0)),
+    },
   };
 }
 

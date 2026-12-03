@@ -8,7 +8,7 @@ import { SceneManager } from './engine/scene';
 import { hudLayout, setHudViewport } from './game/hud';
 import { CanvasRenderer } from './gfx/canvasRenderer';
 import { setHitstopSink } from './gfx/fx';
-import { attachInput, input, setInputSettingsProvider } from './input';
+import { attachInput, input } from './input';
 import { getSettings, onSaveChange } from './meta';
 import { platform, requestPersistentStorage } from './platform';
 import { registerServiceWorker, selectPlatform } from './platform/select';
@@ -41,7 +41,6 @@ bindWasdNav((dx, dy) => {
   const top = scenes.top;
   if (isUiScene(top)) top.onUi({ kind: 'nav', dx, dy });
 });
-setInputSettingsProvider(getSettings);
 
 const perf = new DebugOverlay();
 const currentWorld = () => GameScene.current?.world ?? null;
