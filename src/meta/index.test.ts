@@ -9,7 +9,6 @@ import {
   getSettings,
   onSaveChange,
   recordLesson,
-  recordRun,
   resetSave,
   resetSaveForTests,
   updateSettings,
@@ -67,22 +66,14 @@ describe('save API', () => {
     await flushSave();
   });
 
-  it('recordRun (shim) banks the score as XP', () => {
-    expect(recordRun(120)).toEqual({ score: 120, best: 120, prevBest: 0, newBest: false });
-    expect(recordRun(80)).toEqual({ score: 80, best: 200, prevBest: 120, newBest: false });
-    expect(recordRun(NaN).score).toBe(0);
-    expect(getSave().progress.xp).toBe(200);
-    expect(getSave().progress.highScore).toBe(200);
-  });
-
   it('notifies listeners across a memory-save swap', () => {
     const seen: number[] = [];
     onSaveChange((s) => seen.push(s.progress.xp));
     const crafted = createDefaultSave();
     crafted.progress.xp = 999;
     useMemorySave(crafted);
-    recordRun(1);
-    expect(seen).toEqual([999, 1000]);
+    updateSettings({ sfxVolume: 0 });
+    expect(seen).toEqual([999, 999]);
   });
 
   it('resetSave wipes everything except settings', async () => {

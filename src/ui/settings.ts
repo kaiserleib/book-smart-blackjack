@@ -10,7 +10,20 @@ export interface SliderDef {
 
 export const SLIDERS: readonly SliderDef[] = [
   { key: 'musicVolume', label: 'MUSIC', min: 0, max: 1, step: 0.2 },
-  { key: 'sfxVolume', label: 'SFX', min: 0, max: 1, step: 0.2 },
+  { key: 'sfxVolume', label: 'SOUND', min: 0, max: 1, step: 0.2 },
+];
+
+export interface SettingsRow {
+  id: string;
+  kind: 'slider' | 'adjustable' | 'button';
+}
+
+/** The settings menu, top to bottom (DONE comes after). This game has no stick to tune. */
+export const SETTINGS_ROWS: readonly SettingsRow[] = [
+  ...SLIDERS.map((d): SettingsRow => ({ id: d.key, kind: 'slider' })),
+  { id: 'haptics', kind: 'adjustable' },
+  { id: 'privacy', kind: 'button' },
+  { id: 'reset', kind: 'button' },
 ];
 
 export function sliderDef(id: string): SliderDef | undefined {

@@ -11,7 +11,7 @@ async function flush(): Promise<void> {
 }
 
 function withXp(save: SaveData, xp: number): SaveData {
-  return { ...save, progress: { ...save.progress, xp, highScore: xp } };
+  return { ...save, progress: { ...save.progress, xp } };
 }
 
 // What the scaffold (save version 1) wrote.

@@ -22,8 +22,6 @@ export interface Progress {
   xp: number;
   /** Longest run of right answers on the Floor. */
   floorBest: number;
-  // SHIM (T19 removes): the scaffold's title screen reads this; it mirrors `xp`.
-  highScore: number;
 }
 
 export interface Streak {
@@ -131,13 +129,11 @@ export function normalizeProgress(v: unknown): Progress {
     if (lessons.has(testId)) tests.add(u);
     else if (tests.has(u)) lessons.add(testId);
   }
-  const xp = count(p.xp, 0);
   return {
     lessons: COURSE_LESSON_IDS.filter((id) => lessons.has(id)),
     tests: TEST_UNIT_IDS.filter((id) => tests.has(id)),
-    xp,
+    xp: count(p.xp, 0),
     floorBest: count(p.floorBest, 0),
-    highScore: xp,
   };
 }
 

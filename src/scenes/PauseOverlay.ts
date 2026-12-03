@@ -1,8 +1,7 @@
 import { resumeAudio, suspendAudio } from '../audio';
-import { CYAN } from '../gfx/palette';
 import type { Renderer } from '../gfx/renderer';
 import {
-  BANDS_CYAN,
+  BANDS_CREAM,
   dim,
   drawBigText,
   drawButton,
@@ -22,7 +21,16 @@ const LABELS: Readonly<Record<string, string>> = {
 };
 const ROW = 28;
 
-/** Over a frozen GameScene: resume, restart the run, settings, or quit to the title. */
+/** The label of a pause item; `endless` is the Floor. */
+export function pauseLabel(id: string, endless: boolean): string {
+  if (id === 'quit' && endless) return 'CASH OUT';
+  return LABELS[id] ?? id;
+}
+
+/**
+ * Over a frozen GameScene: resume, restart the lesson, settings, or quit to the course.
+ * The Floor has no end of its own, so there QUIT is CASH OUT and the results follow.
+ */
 export class PauseOverlay extends MenuScene {
   private game: GameScene | null = null;
   private boxY = 0;
@@ -65,9 +73,15 @@ export class PauseOverlay extends MenuScene {
       return;
     }
     this.closing = true;
-    const relaunch = this.game?.relaunch ?? {};
-    if (it.id === 'restart') this.later(() => flow.launch(relaunch));
-    else this.later(() => flow.title());
+    const game = this.game;
+    if (!game) this.later(() => flow.course());
+    else if (it.id === 'restart') this.later(() => game.restart());
+    else if (game.endless) {
+      this.later(() => {
+        game.cashOut();
+        flow.closeOverlay();
+      });
+    } else this.later(() => game.quit());
   }
 
   protected override back(): void {
@@ -80,10 +94,10 @@ export class PauseOverlay extends MenuScene {
   protected draw(r: Renderer): void {
     dim(r, 0.55);
     const w = r.width;
-    drawPanel(r, 38, this.boxY, w - 76, this.boxH, CYAN);
-    drawBigText(r, 'PAUSED', w / 2, this.boxY + 11, 2, BANDS_CYAN);
+    drawPanel(r, 38, this.boxY, w - 76, this.boxH);
+    drawBigText(r, 'PAUSED', w / 2, this.boxY + 11, 2, BANDS_CREAM);
     for (const it of this.menu.items) {
-      drawButton(r, it, LABELS[it.id] ?? it.id, {
+      drawButton(r, it, pauseLabel(it.id, this.game?.endless ?? false), {
         focused: this.focused(it.id),
         pressed: this.pressed(it.id),
         t: this.t,
