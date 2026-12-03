@@ -6,6 +6,7 @@ import {
   presetDuration,
   SFX,
   SFX_IDS,
+  SFX_LIMITS,
   voicePitch,
   type SfxPreset,
   type SfxVoice,
@@ -13,9 +14,65 @@ import {
 
 const presets = SFX as Record<string, SfxPreset>;
 
+const GAME_IDS = [
+  'card',
+  'flip',
+  'chip',
+  'correct',
+  'wrong',
+  'caw',
+  'strike',
+  'walked_out',
+  'book_open',
+  'shuffle',
+  'win',
+  'lose',
+  'push',
+  'blackjack',
+  'lesson_done',
+  'perfect',
+  'tick',
+];
+
 describe('sfx presets', () => {
   it('include the menu sounds src/ui plays', () => {
     for (const id of ['ui_move', 'ui_confirm', 'ui_back']) expect(SFX_IDS).toContain(id);
+  });
+
+  it('include exactly the sounds in the design table', () => {
+    expect([...SFX_IDS].sort()).toEqual([...GAME_IDS, 'ui_move', 'ui_confirm', 'ui_back'].sort());
+  });
+
+  it('are never longer than 1.6 s', () => {
+    for (const id of SFX_IDS) expect(presetDuration(presets[id]!), id).toBeLessThanOrEqual(1.6);
+  });
+
+  it('give every voice a volume in (0, 0.5]', () => {
+    for (const id of SFX_IDS) {
+      expect(presets[id]!.length, id).toBeGreaterThan(0);
+      for (const v of presets[id]!) {
+        expect(v.vol, id).toBeGreaterThan(0);
+        expect(v.vol, id).toBeLessThanOrEqual(0.5);
+      }
+    }
+  });
+
+  it('keep the card flick short, toneless and rate-limited', () => {
+    expect(presetDuration(presets.card!)).toBeLessThan(0.06);
+    for (const v of presets.card!) expect(v.wave).toBe('noise');
+    expect(SFX_LIMITS.card).toBeDefined();
+  });
+
+  it('keep the buzzer under 300 ms and the chatty sounds quieter than the heavy ones', () => {
+    expect(presetDuration(presets.wrong!)).toBeLessThan(0.3);
+    const peak = (id: string) => Math.max(...presets[id]!.map((v) => v.vol));
+    const chatty = Math.max(...['card', 'chip', 'tick', 'correct'].map(peak));
+    const heavy = Math.min(...['wrong', 'caw', 'walked_out', 'lesson_done', 'perfect'].map(peak));
+    expect(chatty).toBeLessThan(heavy);
+  });
+
+  it('only limit ids that exist', () => {
+    for (const id of Object.keys(SFX_LIMITS)) expect(SFX_IDS).toContain(id);
   });
 
   it('have finite, bounded durations', () => {
