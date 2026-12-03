@@ -1,6 +1,31 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import type { ScenePointer } from '../engine/scene';
-import { COURSE_LESSON_IDS, createDefaultSave, dayNumber, lessonState, nextLesson } from '../meta';
+import { bookAction, cellId, itemName, rowIndex } from '../content/book';
+import { GUILT_LINES, VIG_LINES, ACTION_VERB } from '../content/vig';
+import { XP } from '../content/xp';
+import type { LessonSummary } from '../game/lesson';
+import {
+  applyLesson,
+  chipsEarned,
+  COURSE_LESSON_IDS,
+  createDefaultSave,
+  dayNumber,
+  lessonState,
+  nextLesson,
+  TEST_UNIT_IDS,
+} from '../meta';
+import {
+  CARD_H,
+  CARD_W,
+  CARD_X,
+  courseCards,
+  courseItems,
+  courseNav,
+  scrollToShow,
+} from '../scenes/CourseScene';
+import { pauseLabel } from '../scenes/PauseOverlay';
+import { greeting, greetingKind, rankLine } from '../scenes/TitleScene';
+import type { Miss } from '../sim/types';
 import { CREAM, INK, isSnesColor, UI } from '../gfx/palette';
 import type { Renderer } from '../gfx/renderer';
 import { debugSave } from './debugSaves';
@@ -22,8 +47,18 @@ import {
 import { wasdNav } from './keys';
 import { logoLines, logoWidth } from './logo';
 import { hitTest, Menu, navTarget, type MenuItem } from './menu';
-import { countUp, formatScore } from './results';
-import { pipCount, pipTotal, SLIDERS, snapSetting, stepSetting } from './settings';
+import {
+  bonusLines,
+  closingLines,
+  countUp,
+  formatScore,
+  MAX_MISSES,
+  missesThatFit,
+  outcomeOf,
+  resultsModel,
+  type ResultsInput,
+} from './results';
+import { pipCount, pipTotal, SETTINGS_ROWS, SLIDERS, snapSetting, stepSetting } from './settings';
 
 const item = (id: string, x: number, y: number, w = 100, h = 20): MenuItem => ({ id, x, y, w, h });
 const list = [item('a', 20, 10), item('b', 20, 40), item('c', 20, 70)];
@@ -337,6 +372,294 @@ describe('settings', () => {
     expect(pipCount(music, 0.05)).toBe(1);
     expect(pipCount(music, 0.6)).toBe(3);
     expect(pipCount(music, 1)).toBe(5);
+  });
+});
+
+describe('settings rows', () => {
+  it('has music, sound, haptics, privacy and reset, and nothing about a stick', () => {
+    expect(SETTINGS_ROWS.map((r) => r.id)).toEqual([
+      'musicVolume',
+      'sfxVolume',
+      'haptics',
+      'privacy',
+      'reset',
+    ]);
+    const words = [...SETTINGS_ROWS.map((r) => r.id), ...SLIDERS.map((d) => d.label)].join(' ');
+    expect(words.toLowerCase()).not.toContain('stick');
+  });
+});
+
+describe('title', () => {
+  it('picks the greeting group by days missed', () => {
+    expect(greetingKind(null)).toBe('fresh');
+    expect(greetingKind(0)).toBe('today');
+    expect(greetingKind(1)).toBe('yesterday');
+    for (const d of [2, 3, 6]) expect(greetingKind(d)).toBe('days');
+    for (const d of [7, 8, 400]) expect(greetingKind(d)).toBe('week');
+  });
+
+  it('greets with a line of that group, with the days filled in', () => {
+    expect(GUILT_LINES.fresh).toContain(greeting(null));
+    expect(GUILT_LINES.today).toContain(greeting(0, () => 1));
+    expect(GUILT_LINES.week).toContain(greeting(30, (n) => n - 1));
+    for (let i = 0; i < GUILT_LINES.days.length; i++) {
+      const line = greeting(4, () => i);
+      expect(line).not.toContain('{');
+      expect(line).toContain('4 DAYS');
+    }
+    // An index out of range can't pick nothing.
+    expect(GUILT_LINES.fresh).toContain(greeting(null, () => 99));
+  });
+
+  it('names the rank with the XP', () => {
+    expect(rankLine(0)).toBe('TOURIST 0 XP');
+    expect(rankLine(1400)).toBe('REGULAR 1,400 XP');
+    expect(rankLine(23000)).toBe('LEGEND 23,000 XP');
+  });
+});
+
+describe('course', () => {
+  const today = dayNumber();
+  const states = (id: Parameters<typeof debugSave>[0]): Record<string, string> =>
+    Object.fromEntries(courseItems(debugSave(id), today).map((i) => [i.id, i.state]));
+
+  it('fresh: only the first lesson is open, and there is no Daily Review yet', () => {
+    const items = courseItems(debugSave('fresh'), today);
+    expect(items.map((i) => i.id)).toEqual(COURSE_LESSON_IDS);
+    expect(items.filter((i) => i.state !== 'locked')).toEqual([
+      { id: 'u1-open', state: 'available' },
+    ]);
+    expect(courseCards(debugSave('fresh'), today).every((c) => !c.chipEarned)).toBe(true);
+  });
+
+  it('mid: three units done, unit 4 under way, Daily Review on top with cells due', () => {
+    const save = debugSave('mid');
+    const s = states('mid');
+    expect(courseItems(save, today)[0]).toEqual({ id: 'review', state: 'available' });
+    for (const id of ['u1-open', 'u1-peek', 'u1-test', 'u3-test', 'u4-open']) {
+      expect(s[id], id).toBe('done');
+    }
+    expect(s['u4-peek']).toBe('available');
+    expect(s['u4-peek']).toBe(lessonState(save, nextLesson(save)));
+    for (const id of ['u4-test', 'u5-open', 'u12-open', 'floor']) {
+      if (id in s) expect(s[id], id).toBe('locked');
+    }
+    const cards = courseCards(save, today);
+    expect(cards[0]?.unit).toBe(0);
+    expect(cards[0]?.due).toBeGreaterThan(0);
+    expect(cards.filter((c) => c.chipEarned).map((c) => `u${c.unit}`)).toEqual(chipsEarned(save));
+    // A day later more has come due, never less.
+    expect(courseCards(save, today + 30)[0]?.due).toBeGreaterThanOrEqual(cards[0]?.due ?? 0);
+  });
+
+  it('all: everything done and every chip earned', () => {
+    const save = debugSave('all');
+    const items = courseItems(save, today);
+    expect(items.filter((i) => i.id !== 'review').every((i) => i.state === 'done')).toBe(true);
+    const cards = courseCards(save, today).filter((c) => c.unit > 0);
+    expect(cards).toHaveLength(12);
+    expect(cards.every((c) => c.chipEarned)).toBe(true);
+    expect(chipsEarned(save)).toHaveLength(TEST_UNIT_IDS.length + 1);
+    expect(nextLesson(save)).toBe('floor');
+  });
+
+  it('lays the cards out without overlap, buttons inside their card', () => {
+    const cards = courseCards(debugSave('mid'), today);
+    for (let i = 0; i < cards.length; i++) {
+      const c = cards[i] as (typeof cards)[number];
+      if (c.unit > 0) expect(c.h).toBe(CARD_H);
+      const next = cards[i + 1];
+      if (next) expect(next.y).toBeGreaterThanOrEqual(c.y + c.h);
+      expect(c.buttons).toHaveLength(c.unit === 0 || c.unit === 12 ? 1 : 3);
+      for (const b of c.buttons) {
+        // 7 px to the left of each button for the cursor.
+        expect(b.x).toBeGreaterThanOrEqual(7);
+        expect(b.x + b.w).toBeLessThanOrEqual(CARD_W - 4);
+        expect(b.y + b.h).toBeLessThanOrEqual(c.h - 2);
+      }
+      for (let j = 1; j < c.buttons.length; j++) {
+        const a = c.buttons[j - 1] as (typeof c.buttons)[number];
+        expect((c.buttons[j] as typeof a).x - (a.x + a.w)).toBeGreaterThanOrEqual(7);
+      }
+    }
+    expect(CARD_X + CARD_W).toBeLessThanOrEqual(240);
+  });
+
+  it('keyboard: up and down change card, left and right stay inside it', () => {
+    const cards = courseCards(debugSave('mid'), today);
+    const back = cards.length;
+    expect(courseNav(cards, 1, 2, 0, 1)).toEqual({ row: 2, col: 2 });
+    expect(courseNav(cards, 1, 2, 0, -1)).toEqual({ row: 0, col: 0 });
+    expect(courseNav(cards, 0, 0, 0, -1)).toEqual({ row: 0, col: 0 });
+    expect(courseNav(cards, 1, 0, 1, 0)).toEqual({ row: 1, col: 1 });
+    expect(courseNav(cards, 1, 2, 1, 0)).toEqual({ row: 1, col: 2 });
+    expect(courseNav(cards, 1, 0, -1, 0)).toEqual({ row: 1, col: 0 });
+    // The Floor has one button; BACK is the row after the last card.
+    expect(courseNav(cards, back - 2, 2, 0, 1)).toEqual({ row: back - 1, col: 0 });
+    expect(courseNav(cards, back - 1, 0, 0, 1)).toEqual({ row: back, col: 0 });
+    expect(courseNav(cards, back, 0, 0, 1)).toEqual({ row: back, col: 0 });
+    expect(courseNav(cards, back, 0, 0, -1)).toEqual({ row: back - 1, col: 0 });
+  });
+
+  it('scrolls only as far as it takes to show a card', () => {
+    const cards = courseCards(debugSave('fresh'), today);
+    const first = cards[0] as (typeof cards)[number];
+    const last = cards[11] as (typeof cards)[number];
+    expect(scrollToShow(0, first, 300)).toBe(0);
+    expect(scrollToShow(200, first, 300)).toBe(0);
+    const down = scrollToShow(0, last, 300);
+    expect(last.y - down).toBeGreaterThanOrEqual(0);
+    expect(last.y + last.h - down).toBeLessThanOrEqual(300);
+    expect(scrollToShow(down, last, 300)).toBe(down);
+  });
+});
+
+describe('results model', () => {
+  const today = dayNumber();
+  const base: LessonSummary = {
+    lessonId: 'u4-test',
+    completed: true,
+    walkedOut: false,
+    decisions: 25,
+    right: 25,
+    checks: 0,
+    checksRight: 0,
+    xp: 250,
+    promoted: 9,
+    bestStreak: 25,
+  };
+  // Right plays come from the book, here as everywhere.
+  const missOn = (row: string, col: number): Miss => {
+    const item = cellId(rowIndex(row), col);
+    const correct = bookAction(item, true);
+    return { item, chosen: correct === 'hit' ? 'stand' : 'hit', correct };
+  };
+  function input(
+    saveId: Parameters<typeof debugSave>[0],
+    over: Partial<LessonSummary>,
+    kind: ResultsInput['kind'],
+    misses: Miss[] = [],
+  ): ResultsInput {
+    const save = debugSave(saveId);
+    const summary = { ...base, ...over };
+    const { record } = applyLesson(save, summary, save.memory, today);
+    return { summary, record, misses, kind, unit: 4 };
+  }
+
+  it('a flawless first pass of the day shows every bonus, the chip and the streak', () => {
+    const d = input('mid', { xp: 600 }, 'test');
+    const m = resultsModel(d);
+    expect(m.outcome).toBe('passed');
+    expect(m.title).toBe('PASSED');
+    expect(m.accuracy).toBe('100%');
+    expect(m.accuracyDetail).toBe('25/25');
+    expect(m.checks).toBeNull();
+    expect(m.xp).toBe(600);
+    expect(m.bonuses).toEqual([
+      `+${XP.lessonDone} DONE`,
+      `+${XP.testPassed} PASSED`,
+      `+${XP.flawless} FLAWLESS`,
+      `+${XP.firstOfDay} FIRST TODAY`,
+    ]);
+    expect(d.record.bonus).toBe(XP.lessonDone + XP.testPassed + XP.flawless + XP.firstOfDay);
+    expect(m.movedUp).toBe('9 CELLS MOVED UP');
+    expect(m.streak).toBe(4);
+    expect(m.streakGrew).toBe(true);
+    expect(m.rankUp).toBe('GRINDER');
+    expect(m.chip).toBe('chip_u4');
+    expect(m.misses).toEqual([]);
+    expect(VIG_LINES.pass).toContain(m.vig);
+  });
+
+  it('a plain lesson gets LESSON DONE, its misses by name, and no talk of passing', () => {
+    const misses = [missOn('H16', 8), missOn('S18', 0)];
+    const d = input(
+      'all',
+      { lessonId: 'u4-peek', right: 23, promoted: 1, checks: 5, checksRight: 4 },
+      'peek',
+      misses,
+    );
+    const m = resultsModel(d, (n) => n - 1);
+    expect(m.title).toBe('LESSON DONE');
+    expect(m.accuracy).toBe('92%');
+    expect(m.checks).toBe('4/5');
+    // Already played today, already done, not flawless: only the lesson bonus.
+    expect(m.bonuses).toEqual([`+${XP.lessonDone} DONE`]);
+    expect(m.movedUp).toBe('1 CELL MOVED UP');
+    expect(m.streakGrew).toBe(false);
+    expect(m.rankUp).toBeNull();
+    expect(m.chip).toBeNull();
+    expect(m.misses).toEqual(misses.map((x) => `${itemName(x.item)}: ${ACTION_VERB[x.correct]}`));
+    for (const line of closingLines('done')) expect(line).not.toMatch(/PASS|CHIP/);
+    expect(closingLines('done')).toContain(m.vig);
+  });
+
+  it('a walk-out has no bonus and closes on a scold that needs no hand', () => {
+    const d = input(
+      'mid',
+      { completed: false, walkedOut: true, decisions: 14, right: 11, xp: 110, promoted: 0 },
+      'test',
+      Array.from({ length: 9 }, (_, i) => missOn('H12', i)),
+    );
+    for (let i = 0; i < closingLines('walkedOut').length; i++) {
+      const m = resultsModel(d, () => i);
+      expect(m.title).toBe('WALKED OUT');
+      expect(m.accuracy).toBe('79%');
+      expect(m.bonuses).toEqual([]);
+      expect(m.movedUp).toBeNull();
+      expect(m.chip).toBeNull();
+      expect(m.streakGrew).toBe(false);
+      expect(m.misses).toHaveLength(MAX_MISSES);
+      expect(VIG_LINES.scold).toContain(m.vig);
+      expect(m.vig).not.toContain('{');
+    }
+  });
+
+  it('cashing out of the Floor is CASHED OUT, with its count checks', () => {
+    const d = input(
+      'all',
+      { lessonId: 'floor', decisions: 61, right: 58, checks: 12, checksRight: 10, promoted: 0 },
+      'floor',
+    );
+    const m = resultsModel(d);
+    expect(m.title).toBe('CASHED OUT');
+    expect(m.outcome).toBe('cashedOut');
+    expect(m.checks).toBe('10/12');
+    expect(m.accuracy).toBe('95%');
+    expect(m.bonuses).toEqual([`+${XP.lessonDone} DONE`]);
+  });
+
+  it('the tag drill has no decisions to take a percentage of', () => {
+    const m = resultsModel(input('all', { lessonId: 'u9-open', decisions: 0, right: 0 }, 'open'));
+    expect(m.accuracy).toBeNull();
+  });
+
+  it('names the outcome, and a lesson left unfinished is neither a pass nor a walk-out', () => {
+    expect(outcomeOf(base, 'test')).toBe('passed');
+    expect(outcomeOf(base, 'review')).toBe('done');
+    expect(outcomeOf({ ...base, completed: false }, 'test')).toBe('left');
+    expect(closingLines('left')).toEqual([]);
+  });
+
+  it('falls back to one honest line if the bonus parts stop adding up', () => {
+    const d = input('mid', {}, 'test');
+    expect(bonusLines({ ...d, record: { ...d.record, bonus: 7 } })).toEqual(['+7 BONUS']);
+    expect(bonusLines({ ...d, record: { ...d.record, bonus: 0 } })).toEqual([]);
+  });
+
+  it('drops misses, and only misses, when the screen is short', () => {
+    expect(missesThatFit(6, 200, 9, 400)).toBe(6);
+    expect(missesThatFit(6, 370, 9, 396)).toBe(2);
+    expect(missesThatFit(6, 400, 9, 396)).toBe(0);
+    expect(missesThatFit(0, 100, 9, 396)).toBe(0);
+  });
+});
+
+describe('pause', () => {
+  it('says CASH OUT instead of QUIT on the Floor', () => {
+    expect(pauseLabel('quit', false)).toBe('QUIT');
+    expect(pauseLabel('quit', true)).toBe('CASH OUT');
+    expect(pauseLabel('resume', true)).toBe('RESUME');
   });
 });
 

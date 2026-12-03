@@ -167,7 +167,6 @@ describe('applyLesson', () => {
     });
     expect(save.progress.lessons).toEqual(['u1-open']);
     expect(save.progress.tests).toEqual([]);
-    expect(save.progress.highScore).toBe(save.progress.xp);
     expect(save.streak).toEqual({ current: 1, best: 1, lastDay: DAY });
     expect(save.stats).toEqual({ lessons: 1, decisions: 20, right: 18, checks: 0, checksRight: 0 });
   });

@@ -1,7 +1,9 @@
 // Scene routing. Scenes call these instead of importing each other, and main.ts hands
 // over the SceneManager once at boot.
 import type { SceneManager } from '../engine/scene';
-import type { RunResult } from '../meta';
+import { flags } from '../debug/flags';
+import { dayNumber } from '../meta';
+import type { ResultsInput } from '../ui';
 import { BookScene } from './BookScene';
 import { BootScene } from './BootScene';
 import { CourseScene } from './CourseScene';
@@ -12,10 +14,14 @@ import { SettingsOverlay } from './SettingsOverlay';
 import { StatsScene } from './StatsScene';
 import { TitleScene } from './TitleScene';
 
-export interface ResultsData {
-  /** What RETRY relaunches. */
+/** `{ launch, summary, record, misses, kind, unit }`: the lesson as recorded, and what RETRY relaunches. */
+export interface ResultsData extends ResultsInput {
   launch: GameSceneData;
-  result: RunResult;
+}
+
+/** Today's day number as every screen sees it: the device's, shifted by `?day=`. */
+export function today(): number {
+  return dayNumber() + flags.day;
 }
 
 let sm: SceneManager | null = null;

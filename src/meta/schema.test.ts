@@ -24,7 +24,7 @@ describe('defaults', () => {
       expect(s.memory[key]).toHaveLength(ITEM_COUNT);
       expect(s.memory[key].every((v) => v === 0)).toBe(true);
     }
-    expect(s.progress).toEqual({ lessons: [], tests: [], xp: 0, floorBest: 0, highScore: 0 });
+    expect(s.progress).toEqual({ lessons: [], tests: [], xp: 0, floorBest: 0 });
     expect(s.streak).toEqual({ current: 0, best: 0, lastDay: 0 });
     expect(s.stats).toEqual({ lessons: 0, decisions: 0, right: 0, checks: 0, checksRight: 0 });
   });
@@ -59,7 +59,6 @@ describe('normalize', () => {
       tests: ['u1'],
       xp: 1230,
       floorBest: 12,
-      highScore: 1230,
     };
     s.streak = { current: 3, best: 8, lastDay: 20640 };
     s.stats = { lessons: 7, decisions: 150, right: 120, checks: 10, checksRight: 6 };

@@ -9,7 +9,6 @@ import { applyLesson, type LessonRecord } from './progress';
 import {
   createDefaultSave,
   normalize,
-  normalizeProgress,
   normalizeSettings,
   type SaveData,
   type Settings,
@@ -20,16 +19,6 @@ export * from './progress';
 export { dayNumber } from './day';
 export { CORRUPT_BACKUP_KEY, SAVE_DEBOUNCE_MS, SAVE_KEY, SaveStore } from './save';
 export type { SaveStoreOptions } from './save';
-
-// SHIM (T19 removes): the scaffold's results screen still reads this.
-export interface RunResult {
-  score: number;
-  /** Best score after this run. */
-  best: number;
-  /** Best score before it. */
-  prevBest: number;
-  newBest: boolean;
-}
 
 const listeners = new Set<(save: SaveData) => void>();
 let store = attach(new SaveStore(new MemoryStorage()));
@@ -102,18 +91,6 @@ export function recordLesson(summary: LessonSummary, memory: Memory, today: numb
   const { save, record } = applyLesson(store.data, summary, memory, today);
   store.set(save);
   return record;
-}
-
-// SHIM (T19 removes): the scaffold's GameScene calls this at `runOver`. It only banks
-// the score as XP; `recordLesson` is the real thing.
-/** @deprecated Use `recordLesson`. */
-export function recordRun(score: number): RunResult {
-  const s = store.data;
-  const n = Number.isFinite(score) ? Math.max(0, Math.floor(score)) : 0;
-  const prevBest = s.progress.xp;
-  const progress = normalizeProgress({ ...s.progress, xp: prevBest + n });
-  store.set({ ...s, progress });
-  return { score: n, best: progress.xp, prevBest, newBest: false };
 }
 
 /** Fires on load and on every change, and survives `loadSave` / `useMemorySave`. Returns an unsubscribe function. */

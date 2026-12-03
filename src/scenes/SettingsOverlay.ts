@@ -1,10 +1,10 @@
-import { PINK, VIOLET } from '../gfx/palette';
+import { ALERT, BURGUNDY } from '../gfx/palette';
 import type { Renderer } from '../gfx/renderer';
 import { getSettings, resetSave, updateSettings } from '../meta';
 import { openExternal, platform } from '../platform';
 import {
-  BANDS_CYAN,
-  BANDS_PINK,
+  BANDS_ALERT,
+  BANDS_CREAM,
   dim,
   DIM,
   drawBigText,
@@ -17,8 +17,8 @@ import {
   pipTotal,
   PRIVACY_URL,
   sfx,
+  SETTINGS_ROWS,
   sliderDef,
-  SLIDERS,
   snapSetting,
   stepSetting,
   type MenuItem,
@@ -27,6 +27,7 @@ import {
 import { flow } from './flow';
 
 const ROW = 26;
+const RESET_WARNING = ['The book, your streak and', 'your stats will be erased.'] as const;
 
 /** Every change is written immediately (`updateSettings`); main.ts applies them on save change. */
 export class SettingsOverlay extends MenuScene {
@@ -52,7 +53,7 @@ export class SettingsOverlay extends MenuScene {
       this.menu.setItems(items, 'cancel');
       return;
     }
-    const rows = SLIDERS.length + 3;
+    const rows = SETTINGS_ROWS.length;
     this.boxH = 34 + rows * ROW + 36;
     this.boxY = Math.max(2, Math.floor((h - this.boxH) / 2));
     let y = this.boxY + 34;
@@ -63,11 +64,7 @@ export class SettingsOverlay extends MenuScene {
       items.push(it);
       y += ROW;
     };
-    add('musicVolume', 'slider');
-    add('sfxVolume', 'slider');
-    add('haptics', 'adjustable');
-    add('privacy', 'button');
-    add('reset', 'button');
+    for (const row of SETTINGS_ROWS) add(row.id, row.kind);
     items.push(this.button('done', 62, y + 6, w - 124, 22));
     this.menu.setItems(items);
   }
@@ -132,10 +129,8 @@ export class SettingsOverlay extends MenuScene {
         break;
       case 'wipe': {
         sfx('ui_confirm');
-        // "Progress" is scores and stats; the player's settings stay as they are.
-        const keep = { ...getSettings() };
+        // Memory, progress, streak and stats go; `resetSave` keeps the settings.
         void resetSave();
-        updateSettings(keep);
         this.confirming = false;
         this.noteT = 2.5;
         this.relayout();
@@ -163,14 +158,18 @@ export class SettingsOverlay extends MenuScene {
     const s = getSettings();
     const w = r.width;
     if (this.confirming) {
-      drawPanel(r, 24, this.boxY, w - 48, this.boxH, PINK);
-      drawBigText(r, 'RESET?', w / 2, this.boxY + 11, 2, BANDS_PINK);
-      r.text('All scores and', w / 2, this.boxY + 32, { align: 'center', color: DIM });
-      r.text('progress will be erased.', w / 2, this.boxY + 43, { align: 'center', color: DIM });
+      drawPanel(r, 24, this.boxY, w - 48, this.boxH, ALERT);
+      drawBigText(r, 'RESET?', w / 2, this.boxY + 11, 2, BANDS_ALERT);
+      for (let i = 0; i < RESET_WARNING.length; i++) {
+        r.text(RESET_WARNING[i] as string, w / 2, this.boxY + 32 + i * 11, {
+          align: 'center',
+          color: DIM,
+        });
+      }
     } else {
-      drawPanel(r, 8, this.boxY, w - 16, this.boxH, VIOLET);
-      if (this.noteT > 0) drawBigText(r, 'PROGRESS RESET', w / 2, this.boxY + 11, 1, BANDS_PINK);
-      else drawBigText(r, 'SETTINGS', w / 2, this.boxY + 9, 2, BANDS_CYAN);
+      drawPanel(r, 8, this.boxY, w - 16, this.boxH);
+      if (this.noteT > 0) drawBigText(r, 'PROGRESS RESET', w / 2, this.boxY + 11, 1, BANDS_CREAM);
+      else drawBigText(r, 'SETTINGS', w / 2, this.boxY + 9, 2, BANDS_CREAM);
     }
     for (const it of this.menu.items) {
       const o = { focused: this.focused(it.id), pressed: this.pressed(it.id), t: this.t };
@@ -182,9 +181,9 @@ export class SettingsOverlay extends MenuScene {
       } else if (it.id === 'privacy') {
         drawButton(r, it, 'PRIVACY POLICY', o);
       } else if (it.id === 'reset') {
-        drawButton(r, it, 'RESET PROGRESS', { ...o, color: o.focused ? undefined : PINK.light });
+        drawButton(r, it, 'RESET PROGRESS', { ...o, color: o.focused ? undefined : BURGUNDY.hot });
       } else if (it.id === 'wipe') {
-        drawButton(r, it, 'YES, RESET', { ...o, color: o.focused ? undefined : PINK.light });
+        drawButton(r, it, 'YES, RESET', { ...o, color: o.focused ? undefined : BURGUNDY.hot });
       } else if (it.id === 'cancel') {
         drawButton(r, it, 'KEEP MY PROGRESS', o);
       } else {
