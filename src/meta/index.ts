@@ -3,19 +3,25 @@
 import { platform } from '../platform';
 import { MemoryStorage } from '../platform/web/storage';
 import { SaveStore } from './save';
+import type { LessonSummary } from '../game/lesson';
+import type { Memory } from '../sim/types';
+import { applyLesson, type LessonRecord } from './progress';
 import {
   createDefaultSave,
   normalize,
+  normalizeProgress,
   normalizeSettings,
   type SaveData,
   type Settings,
 } from './schema';
 
 export * from './schema';
+export * from './progress';
 export { dayNumber } from './day';
 export { CORRUPT_BACKUP_KEY, SAVE_DEBOUNCE_MS, SAVE_KEY, SaveStore } from './save';
 export type { SaveStoreOptions } from './save';
 
+// SHIM (T19 removes): the scaffold's results screen still reads this.
 export interface RunResult {
   score: number;
   /** Best score after this run. */
@@ -87,14 +93,27 @@ export function updateSettings(patch: Partial<Settings>): Readonly<Settings> {
   return store.data.settings;
 }
 
-/** Records a finished run: counts it and keeps the best score. PLACEHOLDER rule set. */
+/**
+ * Records a lesson that has ended, finished or not, and stores it right away. `memory` is
+ * the lesson's working copy (`world.memory`) and is copied; `today` is the lesson's day
+ * number. Returns what the results screen shows.
+ */
+export function recordLesson(summary: LessonSummary, memory: Memory, today: number): LessonRecord {
+  const { save, record } = applyLesson(store.data, summary, memory, today);
+  store.set(save);
+  return record;
+}
+
+// SHIM (T19 removes): the scaffold's GameScene calls this at `runOver`. It only banks
+// the score as XP; `recordLesson` is the real thing.
+/** @deprecated Use `recordLesson`. */
 export function recordRun(score: number): RunResult {
   const s = store.data;
   const n = Number.isFinite(score) ? Math.max(0, Math.floor(score)) : 0;
-  const prevBest = s.progress.highScore;
-  const best = Math.max(prevBest, n);
-  store.set({ ...s, progress: { highScore: best }, stats: { runs: s.stats.runs + 1 } });
-  return { score: n, best, prevBest, newBest: n > prevBest };
+  const prevBest = s.progress.xp;
+  const progress = normalizeProgress({ ...s.progress, xp: prevBest + n });
+  store.set({ ...s, progress });
+  return { score: n, best: progress.xp, prevBest, newBest: false };
 }
 
 /** Fires on load and on every change, and survives `loadSave` / `useMemorySave`. Returns an unsubscribe function. */
@@ -103,9 +122,9 @@ export function onSaveChange(fn: (save: Readonly<SaveData>) => void): () => void
   return () => listeners.delete(fn);
 }
 
-/** Wipes progress, stats and settings back to defaults and stores that right away. */
+/** RESET PROGRESS: wipes everything except settings and stores that right away. */
 export function resetSave(): Promise<void> {
-  store.set(createDefaultSave());
+  store.set({ ...createDefaultSave(), settings: store.data.settings });
   return store.saveNow();
 }
 

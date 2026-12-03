@@ -66,7 +66,6 @@ export class SettingsOverlay extends MenuScene {
     add('musicVolume', 'slider');
     add('sfxVolume', 'slider');
     add('haptics', 'adjustable');
-    add('stickOpacity', 'slider');
     add('privacy', 'button');
     add('reset', 'button');
     items.push(this.button('done', 62, y + 6, w - 124, 22));

@@ -1,5 +1,5 @@
 # T07 — Save data: memory, progress, streak
-Status: todo
+Status: done
 Wave: 1 · Depends on: T00 · Blocks: T19, T20, T21
 
 ## Goal
@@ -31,10 +31,10 @@ Everything else is read-only. This ticket's file (`tickets/T07-save.md`) is your
 Rewrite `src/meta/schema.test.ts`, `index.test.ts` and `save.test.ts` for the new shape, keeping the behaviors they prove (round trip, repair of bad fields, corrupt JSON, newer version kept, debounce). New tests: a v1 save loads as a new player with settings kept; every branch of `recordLesson` (failed test: memory and XP kept, no completion, no streak; first lesson of the day; streak continues, breaks, same day; flawless; chip earned once only); `lessonState` across the whole course for `fresh`, `mid`, `all`.
 
 ## Acceptance criteria
-- [ ] A v1 save from the scaffold loads without throwing and keeps volumes
-- [ ] `debugSave('all')` makes every lesson `done` and `debugSave('mid')` makes `u4-peek` the next lesson (tests)
-- [ ] The app still boots and plays the stub lesson (`npm run e2e` passes with `E2E_PORT=5157`)
-- [ ] build, test, lint pass; committed
+- [x] A v1 save from the scaffold loads without throwing and keeps volumes
+- [x] `debugSave('all')` makes every lesson `done` and `debugSave('mid')` makes `u4-peek` the next lesson (tests)
+- [x] The app still boots and plays the stub lesson (`npm run e2e` passes with `E2E_PORT=5157`)
+- [x] build, test, lint pass; committed
 
 ## Out of scope
 Menus that show any of this: T19, T20. Calling `recordLesson` from the game scene: T19.
@@ -46,7 +46,42 @@ Reads `sim/types.ts`, `sim/world.ts`. `DebugSaveId` gains `'mid'`.
 Dev server `5107` (`npm run dev -- --port 5107`), always with `?mute` on the URL. E2E: `E2E_PORT=5157 npm run e2e`.
 
 ## Contract changes
-*(Filled in by the implementer.)* Every change made to a contract file or outside **Owns**, or "None".
+- `src/debug/flags.ts`: `DebugSaveId` gains `'mid'`, and the parser accepts `?save=mid` (as the ticket asks).
+- `docs/tech-stack.md`: the `?save=` row of the dev-flags table now lists `mid` (one line).
+- `src/main.ts`: removed `setInputSettingsProvider(getSettings)` and its import. `Settings` no longer has the stick fields, so the input module keeps its own fixed defaults (`DEFAULT_INPUT_SETTINGS`). `src/input/**` is untouched.
+- `src/ui/settings.ts`: `SliderKey` and `SLIDERS` lose `stickOpacity` (it indexed `Settings`, so it no longer compiled).
+- `src/scenes/SettingsOverlay.ts`: removed the one line `add('stickOpacity', 'slider')`. Without its slider definition the row would have been a dead button and the panel one row too short. T19 still owns the rest of that screen.
+- `resetSave()` now keeps settings (design: "RESET PROGRESS erases everything except settings"). It used to wipe them too.
+- `SaveData` itself: `progress.highScore` and `recordRun` / `RunResult` survive only as shims (below); `stats.runs` and the stick settings are gone.
 
 ## Notes
-*(Filled in by the implementer.)* The API later tickets will use (exports, layers, events), decisions made where the brief was open, what was not verified, and follow-ups.
+**API for T19 / T20 / T21** (all from `src/meta`):
+- `recordLesson(summary, memory, today): LessonRecord`. Call it once at `runOver` (and on a quit from pause, with `completed: false`), with `world.memory` and the world's `today`. It copies the memory, so the world can keep running. `LessonRecord` = `{ xp, bonus, totalXp, rankBefore, rankAfter, streak, streakGrew, firstTimeDone, chipEarned }`. `xp` is `summary.xp` as banked, `bonus` is what was added on top, `totalXp = old + xp + bonus`. `rankBefore` / `rankAfter` are indexes into `RANKS`. `streak` is the streak as it stands today after the lesson.
+- `applyLesson(save, summary, memory, today): { save, record }` is the pure function underneath, for tests and bots that don't want the store.
+- `lessonState(save, id)`, `nextLesson(save)`, `chipsEarned(save)`, `daysMissed(save, today)`, `currentStreak(save, today)`, `accuracy(save)`, plus `checkAccuracy(save)` (count checks, for the Stats screen).
+- `COURSE_LESSON_IDS` (the 34 lessons that can be finished, course order, Floor last, no `review`) and `TEST_UNIT_IDS` (`u1`..`u11`).
+- `normalizeMemory(v)`: a valid independent `Memory` from anything.
+- `getSave().memory` is the saved memory. Treat it as read-only; `createWorld({ memory })` already copies it.
+- `debugSave(id, today = dayNumber())`. `BootScene` calls it without `today`, so `?save=mid&day=3` shows a broken streak and a pile of due cells, which is what `?day=` is for.
+
+**Decisions where the brief was open**
+- `progress.lessons` and `progress.tests` are kept in course order, and normalizing keeps them in step: a finished `uN-test` implies `uN` is passed and the other way round. This guarantees `nextLesson` always finds an available lesson in a repaired save.
+- `review` is never stored in `progress.lessons`; a finished review still counts for the streak, the bonuses and `stats.lessons`. The Floor is stored as `floor` when cashed out, so it reads `done`.
+- `stats.lessons` counts completed lessons only (replays included). Decisions and checks are added for every recorded lesson, finished or not.
+- `floorBest` updates for any recorded Floor run, completed or not, so the chip can't be lost to a quit.
+- `streakGrew` is true for the first finished lesson of a day (the streak went up, or restarted at 1 after a break). `firstTimeDone` is always false for the review.
+- `daysMissed` is null while `stats.lessons === 0`, and never negative (a clock set back reads as 0). `currentStreak` is 0 only when `lastDay < today - 1`.
+- A v1 save needs no migration code: v1's `progress.highScore` and `stats.runs` are simply not read, so it loads as a new player with volumes and haptics kept (tested in `schema.test.ts` and through `SaveStore` in `save.test.ts`).
+- Summary numbers are repaired at record time (NaN, negatives, `right > decisions`).
+- `mid`: 180 cells on the rows of units 1 to 4; strengths 0/1/2/3/4 on 131/22/41/44/43 items (the 131 includes the 100 cells of unmet rows and insurance); 27 due today. Unit 4's rows are only 0 or 1, since only its open lesson is done. `all`: due `today + 60`, stats invented to look plausible.
+
+**Shims, each marked `// SHIM (T19 removes)`**: `progress.highScore` (mirrors `xp`, written by the normalizer, read by `TitleScene`), `RunResult`, `recordRun(score)` (adds the score to XP, touches nothing else). Until T19 calls `recordLesson`, playing the stub lesson only banks XP.
+
+**Not verified**
+- Nothing was looked at in a browser by eye: this ticket draws nothing. The settings overlay with the stick row removed is covered only by build and unit tests, and the e2e smoke does not open it.
+- `src/ui/ui.test.ts` compares `debugSave()` against `dayNumber()`, so it could fail if run across local midnight.
+
+**Follow-ups**
+- T19: replace `recordRun` with `recordLesson`, delete the shims, and remove what is left of the stick (the `src/input` settings provider is now unused by the app).
+- T19: the settings overlay's reset note may want to say settings are kept.
+- T23: `src/debug/flags.test.ts` has no case for `?save=mid` (not mine to edit).

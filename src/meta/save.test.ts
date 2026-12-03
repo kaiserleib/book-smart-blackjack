@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ITEM_COUNT } from '../content/book';
 import type { Lifecycle, StorageAdapter } from '../platform/platform';
 import { MemoryStorage } from '../platform/web/storage';
 import { CORRUPT_BACKUP_KEY, SAVE_DEBOUNCE_MS, SAVE_KEY, SaveStore } from './save';
@@ -9,9 +10,23 @@ async function flush(): Promise<void> {
   for (let i = 0; i < 10; i++) await Promise.resolve();
 }
 
-function withBest(save: SaveData, highScore: number): SaveData {
-  return { ...save, progress: { ...save.progress, highScore } };
+function withXp(save: SaveData, xp: number): SaveData {
+  return { ...save, progress: { ...save.progress, xp, highScore: xp } };
 }
+
+// What the scaffold (save version 1) wrote.
+const V1_SAVE = JSON.stringify({
+  version: 1,
+  settings: {
+    musicVolume: 0.2,
+    sfxVolume: 0.4,
+    haptics: false,
+    stickOpacity: 0.3,
+    stickRadiusScale: 1.5,
+  },
+  progress: { highScore: 1230 },
+  stats: { runs: 7 },
+});
 
 function fakeLifecycle(): Lifecycle & { pause(): void; pauseCbs: Set<() => void> } {
   const pauseCbs = new Set<() => void>();
@@ -48,11 +63,37 @@ describe('SaveStore', () => {
     const mem = new MemoryStorage();
     const a = new SaveStore(mem);
     await a.load();
-    a.set(withBest(a.data, 6));
+    a.set(withXp(a.data, 6));
     await a.saveNow();
 
     const b = new SaveStore(mem);
-    expect((await b.load()).progress.highScore).toBe(6);
+    expect((await b.load()).progress.xp).toBe(6);
+  });
+
+  it('round-trips memory, progress and streak', async () => {
+    const mem = new MemoryStorage();
+    const a = new SaveStore(mem);
+    await a.load();
+    const next = createDefaultSave();
+    next.memory.strength[7] = 4;
+    next.memory.due[7] = 20500;
+    next.progress.lessons = ['u1-open'];
+    next.streak = { current: 2, best: 5, lastDay: 20499 };
+    a.set(next);
+    await a.saveNow();
+    expect(await new SaveStore(mem).load()).toEqual(next);
+  });
+
+  it('loads a v1 scaffold save as a new player who keeps their volumes', async () => {
+    const mem = new MemoryStorage();
+    await mem.set(SAVE_KEY, V1_SAVE);
+    const store = new SaveStore(mem);
+    const save = await store.load();
+    expect(store.recovered).toBe(false);
+    expect(save).toEqual({
+      ...createDefaultSave(),
+      settings: { musicVolume: 0.2, sfxVolume: 0.4, haptics: false },
+    });
   });
 
   it('repairs a malformed but parseable save on load', async () => {
@@ -61,7 +102,8 @@ describe('SaveStore', () => {
     const store = new SaveStore(mem);
     const save = await store.load();
     expect(save.settings.musicVolume).toBe(1);
-    expect(save.progress.highScore).toBe(0);
+    expect(save.progress.xp).toBe(0);
+    expect(save.memory.strength).toHaveLength(ITEM_COUNT);
     expect(store.recovered).toBe(false);
     expect(mem.data.has(CORRUPT_BACKUP_KEY)).toBe(false);
   });
@@ -71,9 +113,9 @@ describe('SaveStore', () => {
     const setSpy = vi.spyOn(mem, 'set');
     const store = new SaveStore(mem);
     await store.load();
-    store.set(withBest(store.data, 2));
-    store.set(withBest(store.data, 3));
-    store.set(withBest(store.data, 4));
+    store.set(withXp(store.data, 2));
+    store.set(withXp(store.data, 3));
+    store.set(withXp(store.data, 4));
     expect(store.pending).toBe(true);
     vi.advanceTimersByTime(SAVE_DEBOUNCE_MS - 1);
     expect(setSpy).not.toHaveBeenCalled();
@@ -81,7 +123,7 @@ describe('SaveStore', () => {
     await flush();
     expect(setSpy).toHaveBeenCalledTimes(1);
     expect(store.pending).toBe(false);
-    expect(JSON.parse(mem.data.get(SAVE_KEY) as string).progress.highScore).toBe(4);
+    expect(JSON.parse(mem.data.get(SAVE_KEY) as string).progress.xp).toBe(4);
   });
 
   it('saveNow writes immediately and cancels the pending debounce', async () => {
@@ -89,7 +131,7 @@ describe('SaveStore', () => {
     const setSpy = vi.spyOn(mem, 'set');
     const store = new SaveStore(mem);
     await store.load();
-    store.set(withBest(store.data, 5));
+    store.set(withXp(store.data, 5));
     await store.saveNow();
     expect(setSpy).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(5000);
@@ -104,7 +146,7 @@ describe('SaveStore', () => {
     await store.load();
     await store.flush();
     expect(setSpy).not.toHaveBeenCalled();
-    store.set(withBest(store.data, 2));
+    store.set(withXp(store.data, 2));
     await store.flush();
     expect(setSpy).toHaveBeenCalledTimes(1);
     expect(store.pending).toBe(false);
@@ -121,10 +163,10 @@ describe('SaveStore', () => {
     await flush();
     expect(mem.data.has(SAVE_KEY)).toBe(false);
 
-    store.set(withBest(store.data, 9));
+    store.set(withXp(store.data, 9));
     lifecycle.pause();
     await flush();
-    expect(JSON.parse(mem.data.get(SAVE_KEY) as string).progress.highScore).toBe(9);
+    expect(JSON.parse(mem.data.get(SAVE_KEY) as string).progress.xp).toBe(9);
     expect(store.pending).toBe(false);
 
     off();
@@ -137,7 +179,7 @@ describe('SaveStore', () => {
     const store = new SaveStore(mem);
     await store.load();
     store.bindLifecycle(lifecycle);
-    store.set(withBest(store.data, 3));
+    store.set(withXp(store.data, 3));
     store.dispose();
     expect(lifecycle.pauseCbs.size).toBe(0);
     vi.advanceTimersByTime(5000);
@@ -169,7 +211,7 @@ describe('SaveStore', () => {
     };
     const store = new SaveStore(broken);
     expect(await store.load()).toEqual(createDefaultSave());
-    store.set(withBest(store.data, 2));
+    store.set(withXp(store.data, 2));
     await expect(store.saveNow()).resolves.toBeUndefined();
     warn.mockRestore();
   });
@@ -189,9 +231,9 @@ describe('SaveStore', () => {
     };
     const store = new SaveStore(slow);
     await store.load();
-    store.set(withBest(store.data, 2));
+    store.set(withXp(store.data, 2));
     const first = store.saveNow();
-    store.set(withBest(store.data, 3));
+    store.set(withXp(store.data, 3));
     const second = store.saveNow();
     await flush();
     expect(resolvers.length).toBe(1);
@@ -201,18 +243,18 @@ describe('SaveStore', () => {
     expect(resolvers.length).toBe(2);
     resolvers[1]?.();
     await second;
-    expect(JSON.parse(mem.data.get(SAVE_KEY) as string).progress.highScore).toBe(3);
+    expect(JSON.parse(mem.data.get(SAVE_KEY) as string).progress.xp).toBe(3);
   });
 
   it('notifies listeners on load and set, until unsubscribed', async () => {
     const store = new SaveStore(new MemoryStorage());
     const seen: number[] = [];
-    const off = store.onChange((s) => seen.push(s.progress.highScore));
+    const off = store.onChange((s) => seen.push(s.progress.xp));
     await store.load();
-    store.set(withBest(store.data, 2));
-    store.update((s) => withBest(s, 3));
+    store.set(withXp(store.data, 2));
+    store.update((s) => withXp(s, 3));
     off();
-    store.set(withBest(store.data, 4));
+    store.set(withXp(store.data, 4));
     expect(seen).toEqual([0, 2, 3]);
   });
 });

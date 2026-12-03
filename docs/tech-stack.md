@@ -173,7 +173,7 @@ Parsed in `src/debug/flags.ts`. Dev builds only, except `?seed`.
 | `?t=N` | **Jump to moment:** start the lesson with `N` hands already counted (`flow.launch({ lessonId, startT })` → `startRun(world, startT)`), so `?lesson=u1-open&t=19` is one hand from the results. Store screenshots and ad capture depend on it |
 | `?day=N` | Shift today's day number by `N` days (streaks, due dates) |
 | `?sandbox` | Boot straight into the Floor |
-| `?save=fresh` / `?save=all` | A throwaway in-memory save: a new player, or one who has everything (`src/ui/debugSaves.ts`). The stored save is untouched |
+| `?save=fresh` / `?save=mid` / `?save=all` | A throwaway in-memory save: a new player, one partway through unit 4 with a review waiting, or one who has everything (`src/ui/debugSaves.ts`). The stored save is untouched |
 | `?mute` | Start with audio muted |
 | `?h=480` | Force the logical buffer height (400..520), for HUD layout checks |
 

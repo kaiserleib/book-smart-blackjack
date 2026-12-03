@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ScenePointer } from '../engine/scene';
+import { COURSE_LESSON_IDS, createDefaultSave, dayNumber, lessonState, nextLesson } from '../meta';
 import { debugSave } from './debugSaves';
 import { wasdNav } from './keys';
 import { logoLines } from './logo';
@@ -160,9 +161,14 @@ describe('results', () => {
 });
 
 describe('debug saves', () => {
-  it('fresh is a new player; all has progress', () => {
-    expect(debugSave('fresh').progress.highScore).toBe(0);
-    expect(debugSave('all').progress.highScore).toBeGreaterThan(0);
+  it('fresh is a new player; mid and all have progress', () => {
+    expect(debugSave('fresh')).toEqual(createDefaultSave());
+    expect(nextLesson(debugSave('fresh'))).toBe('u1-open');
+    expect(nextLesson(debugSave('mid'))).toBe('u4-peek');
+    expect(debugSave('mid').streak.lastDay).toBe(dayNumber() - 1);
+    const all = debugSave('all');
+    expect(COURSE_LESSON_IDS.every((id) => lessonState(all, id) === 'done')).toBe(true);
+    expect(all.streak.lastDay).toBe(dayNumber());
   });
 });
 
