@@ -152,26 +152,26 @@ export const HUES = ramp({
   white: '#ffffff',
 });
 
-/** Menu windows and HUD. */
+/** Menu windows and HUD: the card room's burgundy, brass and cream. */
 export const UI = ramp({
-  windowTop: '#541388',
-  windowBottom: '#0d0221',
-  border: '#f0f4ff',
-  borderOuter: '#9d4dff',
-  borderShade: '#261447',
-  text: '#f8f8f8',
-  textDim: '#9aa6c8',
-  textGold: '#f9c80e',
-  textDebug: '#3dffb0',
-  textPink: '#ff2a9d',
-  textCyan: '#2de2e6',
-  cursor: '#f8f8f8',
-  select: '#ff2a9d',
-  barBack: '#180830',
-  barFill: '#2de2e6',
-  barHigh: '#b0f8f8',
-  barWarn: '#ff2a9d',
-  shadow: '#000000',
+  windowTop: BURGUNDY.dark,
+  windowBottom: BURGUNDY.outline,
+  border: BRASS.base,
+  borderOuter: BURGUNDY.outline,
+  borderShade: BURGUNDY.outline,
+  text: CREAM.light,
+  textDim: CREAM.dark,
+  textGold: BRASS.light,
+  textDebug: OKAY.light,
+  textPink: BURGUNDY.hot,
+  textCyan: DENIM.light,
+  cursor: CREAM.light,
+  select: BRASS.light,
+  barBack: FELT.outline,
+  barFill: BRASS.base,
+  barHigh: BRASS.hot,
+  barWarn: ALERT.base,
+  shadow: INK,
 });
 
 /** Every named ramp, for the gallery and the quantization test. Append new ramps here. */
