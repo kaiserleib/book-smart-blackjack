@@ -3,8 +3,9 @@
 // and tools/autopilot.mjs import it to play the game), so it must stay free of Node and
 // Vitest imports. Keep the exported shape: `Bot`, `idleBot`, `bookBot`, `godBot`, `SKILLS`.
 //
-// STUB logic: the integration ticket (T21) writes the real `bookBot` and `learnerBot`
-// against the finished table. For now a bot can only press `next`.
+// The integration ticket (T21) adds `learnerBot` on top of `SKILLS`.
+import { bookAction } from '../../src/content/book';
+import { ACTIONS, type Action, type Choice } from '../../src/sim/types';
 import type { World } from '../../src/sim/world';
 
 export interface Bot {
@@ -50,30 +51,68 @@ export const SKILLS = {
 
 export type SkillId = keyof typeof SKILLS;
 
-function presser(name: string, god: boolean, every: number): Bot {
-  let wait = every;
+/** Ticks a bot looks at a decision before pressing, unless told otherwise. */
+export const BOT_REACT_TICKS = 6;
+
+const OPTS: readonly Choice[] = ['opt0', 'opt1', 'opt2', 'opt3', 'opt4'];
+
+/** A legal action that is not `correct`. Hit and stand are always legal, so there is one. */
+function otherAction(w: World, correct: Action): Action {
+  for (const a of ACTIONS) if (a !== correct && w.table.legal[a]) return a;
+  return correct;
+}
+
+/**
+ * The shared player: waits `reactTicks` at each decision, then answers it by the book
+ * (`right`) or against it, and presses `next` through every wait that can be skipped.
+ */
+function player(name: string, god: boolean, right: boolean, reactTicks: number): Bot {
+  let looked = 0;
   return {
     name,
     god,
     start(w) {
-      wait = every;
+      looked = 0;
       w.god = god;
     },
     decide(w) {
       w.input.choice = null;
-      if (--wait > 0) return;
-      wait = every;
-      w.input.choice = 'next';
+      if (w.phase !== 'play') return;
+      const t = w.table;
+      const p = w.prompt;
+      const asked = p.open && p.chosen === -1;
+      if (!asked && t.phase !== 'player' && t.phase !== 'insurance') {
+        looked = 0;
+        // Deal and right feedback ignore it; everything else moves on.
+        w.input.choice = 'next';
+        return;
+      }
+      if (++looked < reactTicks) return;
+      looked = 0;
+      if (asked) {
+        const at = p.options.indexOf(p.answer);
+        w.input.choice = OPTS[right ? at : (at + 1) % p.options.length] ?? null;
+      } else if (t.phase === 'insurance') {
+        w.input.choice = right ? 'noInsure' : 'insure';
+      } else {
+        const correct = bookAction(t.item, t.legal.double);
+        w.input.choice = right ? correct : otherAction(w, correct);
+      }
     },
   };
 }
 
-/** Plays the book. STUB: presses `next` every half second. */
-export function bookBot(): Bot {
-  return presser('book', false, 30);
+/** Plays the book and always knows the count. */
+export function bookBot(reactTicks = BOT_REACT_TICKS): Bot {
+  return player('book', false, true, reactTicks);
 }
 
 /** The same player with strikes off: for filming, screenshots and "does the run hold up" tests. */
-export function godBot(): Bot {
-  return presser('god-book', true, 30);
+export function godBot(reactTicks = BOT_REACT_TICKS): Bot {
+  return player('god-book', true, true, reactTicks);
+}
+
+/** Never plays the book: a legal action that is not the book's, a wrong count, insurance taken. */
+export function wrongBot(reactTicks = BOT_REACT_TICKS): Bot {
+  return player('wrong', false, false, reactTicks);
 }
