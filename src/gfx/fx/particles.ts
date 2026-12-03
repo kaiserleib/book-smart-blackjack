@@ -1,5 +1,7 @@
 import {
+  ALERT,
   BLUE,
+  BRASS,
   CHROME,
   CYAN,
   MAGENTA,
@@ -43,6 +45,8 @@ export const RAMP = {
   chrome: 8,
   steel: 9,
   white: 10,
+  brass: 11,
+  alert: 12,
 } as const;
 export type RampId = (typeof RAMP)[keyof typeof RAMP];
 
@@ -75,6 +79,9 @@ const STEPS = 4;
 const COLORS: readonly (readonly string[])[] = [
   ...SOURCES.map((r) => [r.hot, r.light, r.base, r.dark]),
   [WHITE, WHITE, CHROME.hot, CHROME.light],
+  // The game's own: after white, so the ids above keep their places.
+  [BRASS.hot, BRASS.light, BRASS.base, BRASS.dark],
+  [ALERT.hot, ALERT.light, ALERT.base, ALERT.dark],
 ];
 
 /** Index of a palette ramp in the color table (white when it isn't one of the ramps). */

@@ -1,3 +1,4 @@
+import { INSURANCE_ITEM } from '../../content/book';
 import type { GameEvents } from '../../engine/events';
 import { createRng, type Rng } from '../../engine/rng';
 import { platform, type HapticKind } from '../../platform';
@@ -40,9 +41,15 @@ function defaultHitstop(dur: number): void {
   requestHitstop(dur);
 }
 
-/** Where the player's hand sits (docs/design.md → "What is on the table"). */
-const HAND_X = 120;
-const HAND_Y = 172;
+/** Where the player's hands sit (docs/design.md → "What is on the table"). */
+export const HAND_Y = 172;
+export const DEALER_X = 120;
+export const DEALER_Y = 102;
+
+/** Centre x of hand `i` of `n`: one hand in the middle, two either side after a split. */
+export function handX(i: number, n: number): number {
+  return n < 2 ? 120 : i === 0 ? 66 : 174;
+}
 
 /**
  * Listens to world events and draws the juice. Never writes world state and
@@ -58,6 +65,7 @@ export class Fx {
   private rng: Rng = createRng('fx');
   private offs: (() => void)[] = [];
   private tick = 0;
+  private world: World | null = null;
   private readonly haptic: (kind: HapticKind) => void;
   private readonly hitstop: (dur: number) => void;
 
@@ -69,6 +77,7 @@ export class Fx {
   /** Subscribes to `w.events` and resets all effects. Returns an unsubscribe. */
   attach(w: World): () => void {
     this.detach();
+    this.world = w;
     // Seeded from the run so replays look the same, but a separate stream from world.rng.
     this.rng = createRng(`${w.run.seed}#fx`);
     this.clear();
@@ -89,6 +98,7 @@ export class Fx {
   detach(): void {
     for (const off of this.offs) off();
     this.offs = [];
+    this.world = null;
   }
 
   clear(): void {
@@ -172,16 +182,16 @@ export class Fx {
 
   // Listeners copy what they need off the payload and never keep it.
 
+  // The stamp, tick, flash, shake and haptics for the same event are src/game/juice's.
   private readonly onDecisionGraded = (p: GameEvents['decisionGraded']): void => {
-    const x = HAND_X;
-    const y = HAND_Y;
+    const insurance = p.item === INSURANCE_ITEM;
+    const x = insurance ? DEALER_X : handX(p.hand, this.world ? this.world.table.hands.length : 1);
+    const y = insurance ? DEALER_Y : HAND_Y;
     if (p.right) {
-      this.ring(x, y, RAMP.yellow, 2, 60, 0.25);
-      this.sparks(5, x, y, -Math.PI / 2, Math.PI, RAMP.yellow, 70);
-      this.haptic('light');
+      this.ring(x, y, RAMP.brass, 2, 40, 0.2);
+      this.sparks(5, x, y, -Math.PI / 2, Math.PI, RAMP.brass, 70);
     } else {
-      this.shards(6, x, y, RAMP.steel);
-      this.ring(x, y, RAMP.pink, 3, 90, 0.3);
+      this.shards(6, x, y, RAMP.alert);
       this.hitstop(0.06);
     }
   };
