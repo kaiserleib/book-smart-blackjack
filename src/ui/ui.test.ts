@@ -1,8 +1,25 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import type { ScenePointer } from '../engine/scene';
+import { CREAM, INK, isSnesColor, UI } from '../gfx/palette';
+import type { Renderer } from '../gfx/renderer';
 import { debugSave } from './debugSaves';
+import {
+  BANDS_ALERT,
+  BANDS_BRASS,
+  BANDS_CREAM,
+  BANDS_CYAN,
+  BANDS_GOLD,
+  BANDS_PINK,
+  dim,
+  drawBackdrop,
+  drawButton,
+  drawPanel,
+  drawPipRow,
+  drawSelectBar,
+  type ButtonTone,
+} from './draw';
 import { wasdNav } from './keys';
-import { logoLines } from './logo';
+import { logoLines, logoWidth } from './logo';
 import { hitTest, Menu, navTarget, type MenuItem } from './menu';
 import { countUp, formatScore } from './results';
 import { pipCount, pipTotal, SLIDERS, snapSetting, stepSetting } from './settings';
@@ -135,10 +152,130 @@ describe('Menu', () => {
 });
 
 describe('logo', () => {
-  it('stacks one word per line', () => {
+  it('gives the last word its own line', () => {
     expect(logoLines('TWO WORDS')).toEqual(['TWO', 'WORDS']);
+    expect(logoLines('ONE TWO THREE')).toEqual(['ONE TWO', 'THREE']);
     expect(logoLines('  SOLO ')).toEqual(['SOLO']);
     expect(logoLines().length).toBeGreaterThan(0);
+  });
+
+  it('fits the screen with a margin', () => {
+    expect(logoWidth()).toBeLessThanOrEqual(220);
+  });
+});
+
+describe('theme', () => {
+  it('keeps every key the UI ramp had', () => {
+    for (const k of [
+      'windowTop',
+      'windowBottom',
+      'border',
+      'borderOuter',
+      'borderShade',
+      'text',
+      'textDim',
+      'textGold',
+      'textDebug',
+      'textPink',
+      'textCyan',
+      'cursor',
+      'select',
+      'barBack',
+      'barFill',
+      'barHigh',
+      'barWarn',
+      'shadow',
+    ]) {
+      expect(UI, k).toHaveProperty(k);
+    }
+  });
+
+  it('heading bands are four palette colours each', () => {
+    for (const bands of [
+      BANDS_GOLD,
+      BANDS_CYAN,
+      BANDS_PINK,
+      BANDS_BRASS,
+      BANDS_CREAM,
+      BANDS_ALERT,
+    ]) {
+      expect(bands).toHaveLength(4);
+      for (const c of bands) expect(isSnesColor(c)).toBe(true);
+    }
+  });
+
+  function fakeRenderer(): Renderer & { rect: Mock; text: Mock; sprite: Mock } {
+    return {
+      ctx: {
+        globalAlpha: 1,
+        fillStyle: '',
+        fillRect: vi.fn(),
+      } as unknown as CanvasRenderingContext2D,
+      width: 240,
+      height: 400,
+      offsetY: 0,
+      shakeX: 0,
+      shakeY: 0,
+      rect: vi.fn(),
+      text: vi.fn(),
+      sprite: vi.fn(),
+      circle: vi.fn(),
+    };
+  }
+  const TONES: ButtonTone[] = ['wood', 'hit', 'stand', 'double', 'split', 'alert'];
+  const it0 = item('a', 20, 10, 100, 24);
+
+  it('draws a button in every tone and state', () => {
+    for (const tone of TONES) {
+      for (const focused of [false, true]) {
+        for (const pressed of [false, true]) {
+          for (const disabled of [false, true]) {
+            const r = fakeRenderer();
+            drawButton(r, it0, 'GO', { focused, pressed, disabled, tone, t: 0 });
+            drawButton(r, it0, 'VOL', { focused, pressed, disabled, tone, t: 0, value: 'ON' });
+            drawPipRow(r, it0, 'VOL', 2, 5, { focused, pressed, disabled, tone, t: 0 });
+            expect(r.text).toHaveBeenCalled();
+            expect(r.ctx.globalAlpha).toBe(1);
+            // The cursor marks focus, except on a disabled button.
+            expect(r.sprite.mock.calls.length > 0).toBe(focused && !disabled);
+          }
+        }
+      }
+    }
+  });
+
+  it('labels the cream and brass faces in unshadowed ink, the rest in cream', () => {
+    for (const tone of TONES) {
+      const r = fakeRenderer();
+      let seen: { color?: string; shadow?: boolean } = {};
+      r.text.mockImplementation((_s: string, _x: number, _y: number, o: typeof seen) => {
+        seen = { ...o };
+      });
+      drawButton(r, it0, 'GO', { focused: false, tone, t: 0 });
+      const ink = tone === 'hit' || tone === 'split';
+      expect(seen.color, tone).toBe(ink ? INK : CREAM.light);
+      expect(seen.shadow, tone).toBe(!ink);
+    }
+  });
+
+  it('drops the label 1 px when pressed', () => {
+    const ys = [false, true].map((pressed) => {
+      const r = fakeRenderer();
+      drawButton(r, it0, 'GO', { focused: false, pressed, t: 0 });
+      return r.text.mock.calls[0]?.[2] as number;
+    });
+    expect((ys[1] as number) - (ys[0] as number)).toBe(1);
+  });
+
+  it('draws the backdrop, a panel and the select bar at any buffer height', () => {
+    for (const h of [400, 520]) {
+      const r = { ...fakeRenderer(), height: h };
+      drawBackdrop(r, 12.3);
+      drawPanel(r, 10, 10, 100, 60);
+      drawSelectBar(r, 10, 10, 100, 20, 1);
+      dim(r);
+      expect(r.rect).toHaveBeenCalled();
+    }
   });
 });
 
