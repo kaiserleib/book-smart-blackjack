@@ -52,7 +52,7 @@ No contract file changed. All additive, all inside Owns:
 - `drawSelectBar` is now the focus frame for `bare` items (brass border on `BURGUNDY.base`); plated buttons don't use it.
 - Headings: `drawBigText(..., BANDS_BRASS | BANDS_CREAM | BANDS_ALERT)`, or `rampBands(ramp)` (now `hot, light, base, dark`). The default outline is `INK`.
 - `drawBackdrop(r, t)`: felt, speckle, shimmer, and the rail in y 0–5 with brass trim at y 6 and a shadow row at y 7. Full-screen menus should keep content below y 8.
-- `logoCanvas()` is 182×64 for this title; `logoLines()` now returns `['BOOK SMART', 'BLACKJACK']` (the last word on its own line, the rest together), derived from `game.config.json`, not hardcoded.
+- `logoCanvas()` is about 152×63 for this title (measured off a screenshot; a test pins it to 220 wide at most); `logoLines()` now returns `['BOOK SMART', 'BLACKJACK']` (the last word on its own line, the rest together), derived from `game.config.json`, not hardcoded.
 
 **Decisions where the brief was open**
 - The scaffold scenes pass neon values I can't remove (`drawPanel(..., CYAN | PINK | VIOLET)`, `color: PINK.light`, `BANDS_CYAN` / `BANDS_PINK`). `draw.ts` reads those three ramps as "default brass border" and `PINK.light` as `BURGUNDY.hot` (`SCAFFOLD_ACCENTS`, `SCAFFOLD_TEXT`). **T19: delete both once the scenes stop passing them.** `BANDS_GOLD` / `BANDS_CYAN` / `BANDS_PINK` are aliases for brass / cream / a burgundy set.
