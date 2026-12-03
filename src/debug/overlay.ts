@@ -5,6 +5,8 @@ import type { World } from '../sim/world';
 
 /** A frame whose JavaScript (ticks + render) took longer than this counts as slow. */
 export const SLOW_FRAME_MS = 50;
+/** A frame that arrives this long after the one before missed a 60 Hz refresh. */
+export const LATE_FRAME_MS = 25;
 const WINDOW_MS = 1000;
 const COLOR = '#78f878';
 /** Playfield y of the readout's first line: under the tray, beside the player's cards. */
@@ -39,6 +41,8 @@ export interface PerfStats extends PerfWindow {
     slowFrames: number;
     /** Largest gap between two frames (the display's side of the story). */
     intervalMax: number;
+    /** Frames that arrived more than `LATE_FRAME_MS` after the one before. */
+    lateFrames: number;
   };
   /** Live entities across the world's pools (PLACEHOLDER: fallers), and fx particles. */
   entities: number;
@@ -80,6 +84,7 @@ export class DebugOverlay {
   private runFrameMax = 0;
   private runSlow = 0;
   private runIntervalMax = 0;
+  private runLate = 0;
 
   recordTick(ms: number): void {
     this.ticks++;
@@ -102,8 +107,10 @@ export class DebugOverlay {
     this.runRenderMs += renderMs;
     if (frame > this.runFrameMax) this.runFrameMax = frame;
     if (frame > SLOW_FRAME_MS) this.runSlow++;
-    if (this.lastFrame >= 0 && nowMs - this.lastFrame > this.runIntervalMax) {
-      this.runIntervalMax = nowMs - this.lastFrame;
+    if (this.lastFrame >= 0) {
+      const gap = nowMs - this.lastFrame;
+      if (gap > this.runIntervalMax) this.runIntervalMax = gap;
+      if (gap > LATE_FRAME_MS) this.runLate++;
     }
     this.lastFrame = nowMs;
 
@@ -134,6 +141,7 @@ export class DebugOverlay {
     this.pendingSim = 0;
     this.runFrames = this.runTicks = this.runSlow = 0;
     this.runSimMs = this.runRenderMs = this.runFrameMax = this.runIntervalMax = 0;
+    this.runLate = 0;
   }
 
   /** Allocates; for the dev hook, not for the frame loop. */
@@ -150,6 +158,7 @@ export class DebugOverlay {
         frameMax: this.runFrameMax,
         slowFrames: this.runSlow,
         intervalMax: this.runIntervalMax,
+        lateFrames: this.runLate,
       },
       entities: world ? world.table.hands.length + world.table.dealer.length : 0,
       particles: world ? (fxFor(world)?.particles.count ?? 0) : 0,

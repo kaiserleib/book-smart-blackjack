@@ -191,9 +191,10 @@ On `window` in dev builds (`src/main.ts`). **This is a contract**: `e2e/helpers.
 | `__scene.flow` | The scene router (`flow.launch({ lessonId, seed, startT })`, `flow.title()`, `flow.course()`…) |
 | `__game.world` | The running `World`, also under a pause or results overlay; `null` in menus |
 | `__game.pause()` | `{ cssX, cssY }`: centre of the HUD pause button |
+| `__game.buttons()` | What a tap can press right now: `{ id, enabled, x, y, w, h, cssX, cssY, cssW, cssH }[]` (`id` is the `Choice`; rect in buffer px; the CSS-px centre to tap and the CSS-px size). The open prompt's options, or the insurance pair, or the four actions (`enabled` when legal now), and always `book` (the book zone). `[]` in menus |
 | `__game.press(choice)` | Queues a `Choice` (`'hit'`, `'stand'`, `'noInsure'`, `'opt2'`, `'next'`…) on the lesson in progress for the next tick, exactly as a tap on that button would. Ignored in menus, under an overlay and once the lesson is over |
 | `__game.hint()` | The right `Choice` at this moment (`hintChoice` in `src/game/hint.ts`): the book's action, `'noInsure'`, the right `optN`, `'next'` when a wait can be skipped, or `null` when no press would do anything |
-| `__perf()` | With `?perf` or `?debug`: the last one-second window (`fps`, `tps`, `sim`, `render`, `frame` ms and maxima), `entities`, `particles`, and `run` (totals since `__perf.reset()`) |
+| `__perf()` | With `?perf` or `?debug`: the last one-second window (`fps`, `tps`, `sim`, `render`, `frame` ms and maxima), `entities`, `particles`, and `run` (totals since `__perf.reset()`: `frames`, `ticks`, `sim` ms per tick, `render` ms per frame, `frame`, `frameMax`, `slowFrames` over 50 ms of JavaScript, `lateFrames` over 25 ms after the one before, `intervalMax`) |
 
 **Bot contract** (`tests/sim/bots.ts`; it may be loaded in a browser, so it must not import Node or Vitest): `Bot { name, god, start(w), decide(w) }`, `idleBot()`, `bookBot()`, `godBot()`, `wrongBot()`, `learnerBot(skill, seed?)` (a simulated student with `exportState()` / `importState()`), `SKILLS { novice, typical, expert }`. A bot writes `world.input.choice` in `decide` and draws randomness only from its own rng. The right answer comes from `src/game/hint.ts` (`rightChoice`, `canSkip`, `hintChoice`), the same function behind `__game.hint()`. In the browser GameScene writes `world.input.choice` from its own pending press, so a tool plays through the hooks: `tools/autopilot.mjs` (`installBot`) presses `__game.hint()` with `__game.press()` once a frame, with a human-looking pause before each answer.
 
@@ -206,6 +207,8 @@ On `window` in dev builds (`src/main.ts`). **This is a contract**: `e2e/helpers.
 - `tests/sim/balance.test.ts` holds the design's balance targets over 10 seeds. It is skipped unless `SIM` is set: `npm run test:sim` runs it (about 4 s); `BALANCE_TABLE=<file> npm run test:sim` also writes the balance table as markdown.
 - `tests/ids.test.ts` audits event, sfx, song and sprite ids across the source.
 - `e2e/smoke.spec.ts`: boots, reaches the title, starts a run by touch, pauses and resumes, reaches results, plays a test through `__game.hint()` / `__game.press()`, with no console errors.
+- The touch suite (`e2e/lesson.spec.ts`, `counting.spec.ts`, `menus.spec.ts`, `layout.spec.ts`) plays the real buttons on two phone projects (`iphone`, `pixel`): `e2e/helpers.ts` has `tapChoice`, `playHand`, `playLesson`, `playWhile`, `courseStates`, `results`. Answers always come from `__game.hint()`. The specs run four at a time and wait on game state, never on wall time.
+- `e2e/perf.spec.ts` (project `perf`, after the other two, alone): 60 rounds of the Floor on autoplay with Chromium's frame-rate cap off, asserting on `__perf().run`: one tick + one render under 4 ms (8 in CI), under 2% slow and late frames, at least 120 uncapped frames a second (60 in CI), no growth in hands or particles. It prints a `PERF {…}` line. `npx playwright test -c e2e/playwright.config.ts --project=perf --no-deps` runs it by itself.
 
 ## Tools
 

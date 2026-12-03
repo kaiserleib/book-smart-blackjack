@@ -9,16 +9,33 @@ export interface Point {
   y: number;
 }
 
-/** The handful of world fields the smoke test reads. Extend it per test. */
+/** The world fields the specs read, plus the top scene and the hint. Extend it per test. */
 export interface WorldProbe {
+  scene: string;
   tick: number;
   phase: string;
   lesson: string;
+  kind: string;
+  mode: string;
   counted: number;
   target: number;
   xp: number;
   lives: number;
+  maxStrikes: number;
+  decisions: number;
+  bookOpen: boolean;
+  walkedOut: boolean;
   tablePhase: string;
+  rounds: number;
+  hands: number;
+  /** The last graded decision was right (true before the first one). */
+  lastRight: boolean;
+  promptOpen: boolean;
+  promptKind: string;
+  /** -1 while the prompt waits for an answer. */
+  promptChosen: number;
+  /** `__game.hint()` at the same instant. */
+  hint: string | null;
 }
 
 export interface PerfRun {
@@ -30,6 +47,7 @@ export interface PerfRun {
   frameMax: number;
   slowFrames: number;
   intervalMax: number;
+  lateFrames: number;
 }
 
 export interface PerfStats {
@@ -99,22 +117,55 @@ export function probe(page: Page): Promise<WorldProbe | null> {
       tick: number;
       phase: string;
       run: { score: number; lives: number };
-      lesson: { counted: number; spec: { id: string; target: number } };
-      table: { phase: string };
+      lesson: {
+        counted: number;
+        decisions: number;
+        maxStrikes: number;
+        bookOpen: boolean;
+        walkedOut: boolean;
+        spec: { id: string; kind: string; mode: string; target: number };
+      };
+      table: { phase: string; rounds: number; hands: unknown[]; last: { right: boolean } };
+      prompt: { open: boolean; kind: string; chosen: number };
     }
-    const w = (window as unknown as { __game?: { world: W | null } }).__game?.world;
+    const win = window as unknown as {
+      __scene?: { name(): string };
+      __game?: { world: W | null; hint(): string | null };
+    };
+    const w = win.__game?.world;
     if (!w) return null;
     return {
+      scene: win.__scene?.name() ?? '',
       tick: w.tick,
       phase: w.phase,
       lesson: w.lesson.spec.id,
+      kind: w.lesson.spec.kind,
+      mode: w.lesson.spec.mode,
       counted: w.lesson.counted,
       target: w.lesson.spec.target,
       xp: w.run.score,
       lives: w.run.lives,
+      maxStrikes: w.lesson.maxStrikes,
+      decisions: w.lesson.decisions,
+      bookOpen: w.lesson.bookOpen,
+      walkedOut: w.lesson.walkedOut,
       tablePhase: w.table.phase,
+      rounds: w.table.rounds,
+      hands: w.table.hands.length,
+      lastRight: w.table.last.right,
+      promptOpen: w.prompt.open,
+      promptKind: w.prompt.kind,
+      promptChosen: w.prompt.chosen,
+      hint: win.__game?.hint() ?? null,
     };
   });
+}
+
+/** `probe` where a world must exist. */
+export async function world(page: Page): Promise<WorldProbe> {
+  const w = await probe(page);
+  if (!w) throw new Error('no lesson is running');
+  return w;
 }
 
 /** What `__game.hint()` says the book would press now, or null. */
@@ -171,4 +222,215 @@ export async function playUntil(page: Page, until: number, timeout = 60_000): Pr
     await page.keyboard.press(w.tablePhase === 'player' ? 'KeyS' : 'Space');
     await page.waitForTimeout(60);
   }
+}
+
+// --- The touch suite (T23) ---
+
+/** One entry of `__game.buttons()`: buffer-px rect, CSS-px centre and size. */
+export interface GameButton {
+  id: string;
+  enabled: boolean;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  cssX: number;
+  cssY: number;
+  cssW: number;
+  cssH: number;
+}
+
+/** What a tap can press right now (`__game.buttons()`); `[]` in menus. */
+export function buttons(page: Page): Promise<GameButton[]> {
+  return page.evaluate(() =>
+    (window as unknown as { __game: { buttons(): GameButton[] } }).__game.buttons(),
+  );
+}
+
+/** Returns once the sim has run `n` more ticks (so a tap has been taken), or an overlay is up. */
+export async function ticks(page: Page, n = 2): Promise<void> {
+  const t0 = await page.evaluate(
+    () => (window as unknown as { __game: { world: { tick: number } | null } }).__game.world?.tick,
+  );
+  if (t0 === undefined) return;
+  await page.waitForFunction(
+    (until) => {
+      const win = window as unknown as {
+        __scene: { name(): string };
+        __game: { world: { tick: number } | null };
+      };
+      const w = win.__game.world;
+      return !w || win.__scene.name() !== 'GameScene' || w.tick >= until;
+    },
+    t0 + n,
+    { timeout: 15_000 },
+  );
+}
+
+/**
+ * Taps the real button for `choice` at its on-screen rect: an action, an insurance or
+ * prompt button, the book zone (`book`), or the bare felt (`next`). Throws when the
+ * button is not there or is dimmed, so a test can't pass by tapping nothing.
+ */
+export async function tapChoice(page: Page, choice: string): Promise<void> {
+  if (choice === 'next') {
+    const p = await thumbPoint(page);
+    await page.touchscreen.tap(p.x, p.y);
+    return;
+  }
+  const all = await buttons(page);
+  const b = all.find((x) => x.id === choice);
+  if (!b) throw new Error(`no "${choice}" button on screen (${all.map((x) => x.id).join(' ')})`);
+  if (!b.enabled) throw new Error(`"${choice}" is dimmed`);
+  await page.touchscreen.tap(b.cssX, b.cssY);
+}
+
+const KEYS: Readonly<Record<string, string>> = {
+  hit: 'KeyH',
+  stand: 'KeyS',
+  double: 'KeyD',
+  split: 'KeyP',
+  book: 'KeyB',
+  insure: 'KeyY',
+  noInsure: 'KeyN',
+  next: 'Space',
+  opt0: 'Digit1',
+  opt1: 'Digit2',
+  opt2: 'Digit3',
+  opt3: 'Digit4',
+  opt4: 'Digit5',
+};
+
+const ACTIONS: readonly string[] = ['hit', 'stand', 'double', 'split'];
+
+export interface PlayOptions {
+  /** Make one legal wrong play (at the first decision met), then play by the book. */
+  wrong?: boolean;
+  /** How a choice is made: taps on the real buttons (default), keys, or `__game.press`. */
+  by?: 'tap' | 'key' | 'press';
+  timeout?: number;
+}
+
+async function make(page: Page, choice: string, by: PlayOptions['by']): Promise<void> {
+  if (by === 'press') await press(page, choice);
+  else if (by === 'key') await page.keyboard.press(KEYS[choice] as string);
+  else await tapChoice(page, choice);
+  await ticks(page);
+}
+
+/**
+ * Plays what `__game.hint()` says, one choice at a time, until `done(w)`. Returns the
+ * probe that satisfied it (null if the lesson was left). The answers come from the game's
+ * own hint, never from this file: the book is in `src/content/book.ts` only.
+ */
+export async function playWhile(
+  page: Page,
+  done: (w: WorldProbe) => boolean,
+  opts: PlayOptions = {},
+): Promise<WorldProbe | null> {
+  const end = Date.now() + (opts.timeout ?? 60_000);
+  let wrongLeft = opts.wrong ? 1 : 0;
+  for (;;) {
+    const w = await probe(page);
+    if (!w || done(w)) return w;
+    if (Date.now() > end) {
+      throw new Error(`playWhile timed out: ${JSON.stringify(w)}`);
+    }
+    if (w.scene !== 'GameScene' || w.hint === null) {
+      await page.waitForTimeout(25);
+      continue;
+    }
+    let choice = w.hint;
+    if (wrongLeft > 0 && ACTIONS.includes(choice)) {
+      // Any other lit action is a wrong play: the game grades it, not this file.
+      const lit = (await buttons(page)).filter((b) => b.enabled && ACTIONS.includes(b.id));
+      const other = lit.find((b) => b.id !== choice);
+      if (other) {
+        choice = other.id;
+        wrongLeft--;
+      }
+    }
+    await make(page, choice, opts.by);
+  }
+}
+
+/**
+ * Plays one round until the table is done with it (one card, in the tag drill), or the
+ * lesson ends. A count check that follows the round is left for the next call.
+ */
+export async function playHand(page: Page, opts: PlayOptions = {}): Promise<WorldProbe | null> {
+  const start = await world(page);
+  return playWhile(
+    page,
+    (w) =>
+      w.phase !== 'play' ||
+      (w.mode === 'tags' ? w.counted > start.counted : w.rounds > start.rounds),
+    opts,
+  );
+}
+
+/** Plays by the book until the results are up. */
+export async function playLesson(page: Page, opts: PlayOptions = {}): Promise<void> {
+  await playWhile(page, (w) => w.scene === 'ResultsOverlay', { timeout: 150_000, ...opts });
+  await waitForScene(page, 'ResultsOverlay');
+}
+
+/** Opens the pause menu from the HUD's button. */
+export async function tapPause(page: Page): Promise<void> {
+  const p = await pausePoint(page);
+  await page.touchscreen.tap(p.x, p.y);
+  await waitForScene(page, 'PauseOverlay');
+}
+
+// What a menu is showing. These read the top scene object through `__scene.flow.top()`:
+// its fields are private in TypeScript, so a rename there must be followed here.
+
+function topScene<T>(page: Page, field: string): Promise<T | undefined> {
+  return page.evaluate(
+    (field) =>
+      (
+        window as unknown as { __scene: { flow: { top(): Record<string, unknown> | null } } }
+      ).__scene.flow.top()?.[field] as T | undefined,
+    field,
+  );
+}
+
+/** Lesson id → `locked` / `available` / `done`, as the course screen shows them. */
+export async function courseStates(page: Page): Promise<Record<string, string>> {
+  await waitForScene(page, 'CourseScene');
+  let cards: { buttons: { id: string; state: string }[] }[] = [];
+  // The cards are laid out on the scene's first frame.
+  await expect
+    .poll(async () => {
+      cards = (await topScene<typeof cards>(page, 'cards')) ?? [];
+      return cards.length;
+    })
+    .toBeGreaterThan(0);
+  const out: Record<string, string> = {};
+  for (const c of cards) for (const b of c.buttons) out[b.id] = b.state;
+  return out;
+}
+
+/** The results screen's headline: `outcome` is `done`, `passed`, `walkedOut`, `cashedOut`. */
+export async function results(page: Page): Promise<{ outcome: string; title: string }> {
+  await waitForScene(page, 'ResultsOverlay');
+  const m = await topScene<{ outcome: string; title: string }>(page, 'model');
+  if (!m) throw new Error('the results have no model');
+  return { outcome: m.outcome, title: m.title };
+}
+
+export async function bookScreen(page: Page): Promise<{ tab: string; footer: string }> {
+  return {
+    tab: (await topScene<string>(page, 'tab')) ?? '',
+    footer: (await topScene<string>(page, 'footer')) ?? '',
+  };
+}
+
+/** Ids of the top menu's items, in order. */
+export function itemIds(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    (window as unknown as { __scene: { items(): { id: string }[] } }).__scene
+      .items()
+      .map((i) => i.id),
+  );
 }
