@@ -45,7 +45,7 @@ export const NO_INSURE_LABEL = 'NO THANKS';
 export const CONTINUE_LABEL = 'TAP TO CONTINUE';
 
 const QUESTION_Y = 318;
-const CONTINUE_Y = 304;
+const CONTINUE_Y = 305;
 const DIM_ALPHA = 0.35;
 /** The right button's border flashes this many times a second. */
 const PULSE_HZ = 4;
@@ -151,6 +151,8 @@ function drawActions(w: World, r: Renderer): void {
     if (wrong && t.last.chosen === a) r.sprite('icon_cross', b.x + b.w - 11, b.y + 10);
   }
   if (wrong && t.phaseT >= TIMING.feedbackWrongMin && Math.floor(w.time * BLINK_HZ * 2) % 2 === 0) {
+    // A dark plate, so the label doesn't tangle with the last row of the mistake chart.
+    r.rect(MID_X - 36, CONTINUE_Y - 1, 72, 6, INK);
     text(r, CONTINUE_LABEL, MID_X, CONTINUE_Y, CREAM.light, true, 'small');
   }
 }

@@ -35,7 +35,8 @@ export const SPOT_R = 60;
 /** How dark the room gets: what is outside the circle keeps 20% of its light. */
 const SPOT_DIM = 0.8;
 export const OUT_X = 120;
-export const OUT_Y = 240;
+// Low on the hand, over its total and chip: clear of the mistake chart's caption (y 226).
+export const OUT_Y = 208;
 export const CASCADE_CHIPS = 40;
 export const CASCADE_TIME = 1.5;
 /** Each chip's own fall; the rest of CASCADE_TIME is the stagger between them. */

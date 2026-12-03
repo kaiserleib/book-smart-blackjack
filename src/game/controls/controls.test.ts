@@ -312,7 +312,7 @@ describe('controls layer', () => {
     w.table.phaseT = TIMING.feedbackWrongMin;
     w.time = 0;
     f = draw(w);
-    expect(label(f, 'TAP TO CONTINUE')).toMatchObject({ y: 304, font: 'small' });
+    expect(label(f, 'TAP TO CONTINUE')).toMatchObject({ y: 305, font: 'small' });
     w.time = 0.5;
     expect(label(draw(w), 'TAP TO CONTINUE')).toBeUndefined();
   });

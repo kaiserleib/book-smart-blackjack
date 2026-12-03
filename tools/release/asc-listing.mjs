@@ -49,15 +49,15 @@ await step('subtitle and privacy policy URL', () =>
 
 const cat = (id) => ({ data: { type: 'appCategories', id } });
 // Categories and the age rating answers below are per game: edit them with store/listing.md.
-await step('category: Games (Action, Casual)', () =>
+await step('category: Education, then Games (Card)', () =>
   asc('PATCH', `/v1/appInfos/${info.id}`, {
     data: {
       type: 'appInfos',
       id: info.id,
       relationships: {
-        primaryCategory: cat('GAMES'),
-        primarySubcategoryOne: cat('GAMES_ACTION'),
-        primarySubcategoryTwo: cat('GAMES_CASUAL'),
+        primaryCategory: cat('EDUCATION'),
+        secondaryCategory: cat('GAMES'),
+        secondarySubcategoryOne: cat('GAMES_CARD'),
       },
     },
   }),
@@ -102,7 +102,8 @@ await step('content rights: no third-party content', () =>
   }),
 );
 
-await step('age rating: nothing to declare', () =>
+// A blackjack table with play money is simulated gambling throughout; nothing real is wagered.
+await step('age rating: simulated gambling, nothing else', () =>
   asc('PATCH', `/v1/ageRatingDeclarations/${info.id}`, {
     data: {
       type: 'ageRatingDeclarations',
@@ -113,7 +114,7 @@ await step('age rating: nothing to declare', () =>
         violenceRealisticProlongedGraphicOrSadistic: 'NONE',
         alcoholTobaccoOrDrugUseOrReferences: 'NONE',
         contests: 'NONE',
-        gamblingSimulated: 'NONE',
+        gamblingSimulated: 'FREQUENT_OR_INTENSE',
         gunsOrOtherWeapons: 'NONE',
         medicalOrTreatmentInformation: 'NONE',
         profanityOrCrudeHumor: 'NONE',
