@@ -6,7 +6,7 @@ The same `dist/` runs in three places: a browser tab, an installed PWA, and the 
 - **Native:** `createCapacitorPlatform()` in `src/platform/capacitor/` uses Preferences, Haptics, `App.pause`/`resume`, ScreenOrientation and SystemBars.
 - **Selection:** `main.ts` awaits `selectPlatform()` (`src/platform/select.ts`) before anything subscribes to the platform. It checks `window.Capacitor?.isNativePlatform()`, which the native shell injects before any page script runs, and only then `import()`s the Capacitor code. The web entry chunk never contains Capacitor; it lives in lazy chunks that are not precached.
 
-**The game's identity lives in one place:** `game.config.json` (slug, name, bundle id, publisher, site, Apple team id, theme color). `src/config.ts` and `tools/release/config.mjs` read it. `package.json`, `capacitor.config.ts`, `index.html` and `public/manifest.webmanifest` repeat the values because their loaders can't import it; `tests/pwa.test.ts` fails if they drift.
+**The game's identity lives in one place:** `game.config.json` (slug, name, bundle id, publisher, site, theme color). `src/config.ts` and `tools/release/config.mjs` read it. `package.json`, `capacitor.config.ts`, `index.html` and `public/manifest.webmanifest` repeat the values because their loaders can't import it; `tests/pwa.test.ts` fails if they drift.
 
 ## Testing on a phone over the LAN (fastest loop)
 
@@ -125,9 +125,9 @@ If frame time exceeds 16 ms on a device, in order: cap the particle budget, cach
 
 ## Store release
 
-Publisher: 302 Comedy LLC (Apple team id in `game.config.json`). Bundle id / application id: `com.comedy302.booksmartblackjack`, permanent once a build is uploaded.
+Publisher: 302 Comedy LLC. Bundle id / application id: `com.comedy302.booksmartblackjack`, permanent once a build is uploaded.
 
-**Secrets stay out of the repo.** `.env.local` (gitignored) holds `ASC_KEY_ID` and `ASC_ISSUER_ID`; the App Store Connect API key is `~/.appstoreconnect/private_keys/AuthKey_<id>.p8`; the Android upload keystore lives outside the repo and its passwords are in `android/local.properties` (gitignored) as `RELEASE_*`. **Back up the keystore and its passwords**, and enrol in Play App Signing so a lost upload key can be reset.
+**Secrets stay out of the repo.** `.env.local` (gitignored) holds `ASC_KEY_ID`, `ASC_ISSUER_ID` and `APPLE_TEAM_ID` (the Apple Developer team id); the App Store Connect API key is `~/.appstoreconnect/private_keys/AuthKey_<id>.p8`; the Android upload keystore lives outside the repo and its passwords are in `android/local.properties` (gitignored) as `RELEASE_*`. **Back up the keystore and its passwords**, and enrol in Play App Signing so a lost upload key can be reset.
 
 **Builds**
 - Android: `tools/release/android.sh` → `android/app/build/outputs/bundle/release/app-release.aab`.

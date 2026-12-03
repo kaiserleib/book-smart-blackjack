@@ -44,7 +44,6 @@ const LISTED: [string, number, number, number][] = [
   ['icon_flame', 9, 11, 2],
   ['icon_lock', 7, 9, 1],
   ['icon_pause', 7, 7, 1],
-  ['icon_life', 7, 7, 1],
   ['ui_cursor', 7, 7, 1],
 ];
 
