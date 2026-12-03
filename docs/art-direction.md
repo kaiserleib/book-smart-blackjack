@@ -40,6 +40,7 @@ Prefixes are registered in `tests/ids.test.ts`: `card`, `rk`, `suit`, `chip`, `v
 | `card_face` | 24×34 | 1 | blank cream card, rounded corners, 1 px outline, 1 px shade on right and bottom |
 | `card_back` | 24×34 | 1 | burgundy with a crow-feather lattice |
 | `rk_1` … `rk_13` | 7×9 | 2 | rank glyph (A, 2–10, J, Q, K); frame 0 ink, frame 1 red. `rk_10` is "10" squeezed into 7 px |
+| `rk_big_11`, `rk_big_12`, `rk_big_13` | 14×18 | 2 | J, Q, K doubled, for the middle of a face card (generated from `rk_*`; added by T03) |
 | `suit_s`, `suit_h`, `suit_d`, `suit_c` | 7×7 | 1 | corner pip, in its own colour |
 | `suit_big_s`, `suit_big_h`, `suit_big_d`, `suit_big_c` | 11×11 | 1 | centre pip |
 | `chip_bet` | 12×12 | 1 | the flat bet, burgundy and cream |
