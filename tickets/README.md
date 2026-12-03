@@ -34,14 +34,14 @@ Wave 5  T22 pwa, icon, readme, deploy check   ∥   T23 e2e + perf
 | T07 | Save data: memory, progress, streak | T00 | done |
 | T08 | The chart widget | T00 | done |
 | T09 | Menu theme: felt, panels, buttons, logo | T00 | done |
-| T10 | Table: the round | T01, T05 | todo |
-| T11 | Count checks and the tag drill | T05 | todo |
-| T12 | Table view: felt, cards, totals | T01, T03 | todo |
-| T13 | Controls: the buttons | T03, T09 | todo |
-| T14 | Vig at the table | T04 | todo |
-| T15 | The book panel | T03, T08 | todo |
-| T16 | HUD: progress, strikes, pause | T03 | todo |
-| T17 | Juice: stamps, ticks, spotlight, chips | T03, T05 | todo |
+| T10 | Table: the round | T01, T05 | done |
+| T11 | Count checks and the tag drill | T05 | done |
+| T12 | Table view: felt, cards, totals | T01, T03 | done |
+| T13 | Controls: the buttons | T03, T09 | done |
+| T14 | Vig at the table | T04 | done |
+| T15 | The book panel | T03, T08 | done |
+| T16 | HUD: progress, strikes, pause | T03 | done |
+| T17 | Juice: stamps, ticks, spotlight, chips | T03, T05 | done |
 | T18 | The director: lessons | T02, T10, T11 | todo |
 | T19 | Menus and flow: title, course, results | T02, T07, T09, T13, T14 | todo |
 | T20 | The Book and Stats screens | T07, T08, T09 | todo |
