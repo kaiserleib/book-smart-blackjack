@@ -42,9 +42,9 @@ Wave 5  T22 pwa, icon, readme, deploy check   ∥   T23 e2e + perf
 | T15 | The book panel | T03, T08 | done |
 | T16 | HUD: progress, strikes, pause | T03 | done |
 | T17 | Juice: stamps, ticks, spotlight, chips | T03, T05 | done |
-| T18 | The director: lessons | T02, T10, T11 | todo |
-| T19 | Menus and flow: title, course, results | T02, T07, T09, T13, T14 | todo |
-| T20 | The Book and Stats screens | T07, T08, T09 | todo |
+| T18 | The director: lessons | T02, T10, T11 | done |
+| T19 | Menus and flow: title, course, results | T02, T07, T09, T13, T14 | done |
+| T20 | The Book and Stats screens | T07, T08, T09 | done |
 | T21 | Integration, bots and balance | all before | todo |
 | T22 | PWA, icon, README and deploy check | T21 | todo |
 | T23 | End-to-end tests and performance | T21 | todo |

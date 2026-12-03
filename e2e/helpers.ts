@@ -141,3 +141,19 @@ export function perfStats(page: Page): Promise<PerfStats> {
 export function perfReset(page: Page): Promise<void> {
   return page.evaluate(() => (window as unknown as { __perf: { reset(): void } }).__perf.reset());
 }
+
+/**
+ * Plays rounds by keyboard until `counted` reaches `until` or the lesson ends: stands on every
+ * decision (always legal; right or wrong doesn't matter in a lesson without strikes) and
+ * presses Space to move past feedback and waits. The touch suite (T23) plays by the book.
+ */
+export async function playUntil(page: Page, until: number, timeout = 60_000): Promise<void> {
+  const end = Date.now() + timeout;
+  for (;;) {
+    const w = await probe(page);
+    if (!w || w.phase !== 'play' || w.counted >= until) return;
+    if (Date.now() > end) throw new Error(`playUntil(${until}) timed out at ${w.counted}`);
+    await page.keyboard.press(w.tablePhase === 'player' ? 'KeyS' : 'Space');
+    await page.waitForTimeout(60);
+  }
+}
