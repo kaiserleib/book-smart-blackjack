@@ -2,7 +2,7 @@
 // actions from `world.input.choice`, grades each against the book, plays the dealer,
 // settles, and tells everyone through events. The director drives it with `newShoe`,
 // `requestDeal` and `abandonRound`.
-import { bookAction, cellOf, INSURANCE_ITEM } from '../../content/book';
+import { bookAction, cellOf, INSURANCE_ANSWER, INSURANCE_ITEM } from '../../content/book';
 import { RULES, handTotal, hiLo, isNatural, rankValue } from '../../content/rules';
 import { TIMING } from '../../content/timing';
 import type { Action, Card, Hand, HandResult, Table, TablePhase } from '../../sim/types';
@@ -55,8 +55,14 @@ export const FAIR_DEAL: Readonly<DealPlan> = {
 // after a very deep burn: the cut card comes long before.
 const MIN_ROUND_CARDS = 30;
 
-// The one book answer that is not a chart cell: item 280, "never take insurance".
-const INSURANCE_ANSWER = 'noInsure' as const;
+/** The round's one result sound, by its best hand (a bust sounds like any loss). */
+const RESULT_SFX: Readonly<Record<HandResult, string>> = {
+  blackjack: 'blackjack',
+  win: 'win',
+  push: 'push',
+  lose: 'lose',
+  bust: 'lose',
+};
 
 /** The insurance bet, in units. */
 const INSURANCE_STAKE = 0.5;
@@ -295,8 +301,7 @@ function settle(w: World): void {
     s.results.push(out.result);
     w.events.emit('handSettled', { hand: i, result: out.result, net: out.net });
   }
-  const best = bestResult(s.results);
-  w.events.emit('sfx', { id: best === 'bust' ? 'lose' : best });
+  w.events.emit('sfx', { id: RESULT_SFX[bestResult(s.results)] });
   s.inGap = false;
   s.gapT = 0;
   clearDecision(t);

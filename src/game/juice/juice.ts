@@ -17,6 +17,13 @@ export const TICK_TIME = 0.5;
 export const TICK_POP = 0.1;
 export const STAMP_POP = 0.12;
 const STAMP_SETTLE = 0.06;
+/**
+ * The stamp lands on the hand at full strength, then thins to a ghost so the cards (and a
+ * bust hand's third card) can be read under it for the rest of the round.
+ */
+export const STAMP_HOLD = 0.6;
+export const STAMP_FADE = 0.25;
+export const STAMP_GHOST = 0.3;
 /** Two 60 Hz frames, less a hair so a third tick never shows it. */
 export const FLASH_TIME = 2 / 60 - 0.001;
 export const CHIP_SLIDE = 0.3;
@@ -238,6 +245,12 @@ export const juiceSystem: System = {
       const t = s.tickT[i] as number;
       if (t !== OFF && now - t >= TICK_TIME) s.tickT[i] = OFF;
     }
+    // The insurance stamp sits on the dealer's upcard, which the hand is then played
+    // against: it goes when the feedback does.
+    const phase = w.table.phase;
+    if (w.phase === 'play' && phase !== 'feedback' && phase !== 'insurance') {
+      s.stampT[SLOT_DEALER] = OFF;
+    }
     if (s.flashT !== OFF && now - s.flashT >= FLASH_TIME) s.flashT = OFF;
     if (s.ringT !== OFF && now - s.ringT >= RING_TIME) s.ringT = OFF;
     if (s.cascadeT !== OFF && now - s.cascadeT >= CASCADE_TIME) s.cascadeT = OFF;
@@ -304,10 +317,23 @@ function keyedStamp(id: string): HTMLCanvasElement | null {
   return out;
 }
 
-function drawStamp(r: Renderer, id: string, x: number, y: number, t: number): void {
+/** How solid a hand's stamp is, `t` seconds after it landed. */
+export function stampAlpha(t: number): number {
+  if (t <= STAMP_HOLD) return 1;
+  const k = Math.min(1, (t - STAMP_HOLD) / STAMP_FADE);
+  return 1 - (1 - STAMP_GHOST) * k;
+}
+
+function drawStamp(r: Renderer, id: string, x: number, y: number, t: number, a = 1): void {
   const c = getCompiled(id);
   const img = keyedStamp(id);
   if (!c || !img) return;
+  if (a < 1) {
+    r.ctx.globalAlpha = a;
+    drawStamp(r, id, x, y, t);
+    r.ctx.globalAlpha = 1;
+    return;
+  }
   const scale = popScale(t, STAMP_POP);
   // The 1 px settle: it lands a pixel deep, then sits back.
   const dip = t >= STAMP_POP && t < STAMP_POP + STAMP_SETTLE ? 1 : 0;
@@ -343,7 +369,8 @@ function drawStamps(w: World, r: Renderer, alpha: number): void {
   for (let i = 0; i < SLOTS; i++) {
     const t0 = s.stampT[i] as number;
     if (t0 === OFF) continue;
-    drawStamp(r, 'stamp_wrong', s.stampX[i] as number, s.stampY[i] as number, now - t0);
+    const t = now - t0;
+    drawStamp(r, 'stamp_wrong', s.stampX[i] as number, s.stampY[i] as number, t, stampAlpha(t));
   }
 
   if (s.ringT !== OFF) {

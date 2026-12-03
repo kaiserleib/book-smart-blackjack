@@ -1,4 +1,4 @@
-import { HUES, WHITE } from '../palette';
+import { BRASS, CREAM, WHITE } from '../palette';
 import type { Renderer, TextOpts } from '../renderer';
 
 export const POPUP_CAPACITY = 16;
@@ -6,9 +6,9 @@ const POPUP_TIME = 0.7;
 const POPUP_RISE = 14;
 const TEXT_OPTS: TextOpts = { font: 'small', color: WHITE, align: 'center' };
 
-/** Bigger scores read hotter: yellow, then white from 100 up. */
+/** Bigger scores read hotter: cream, brass from 50, white from 100 up. */
 export function popupColor(value: number): string {
-  return value >= 100 ? WHITE : value >= 50 ? HUES.yellow : HUES.cyan;
+  return value >= 100 ? WHITE : value >= 50 ? BRASS.hot : CREAM.light;
 }
 
 interface Popup {

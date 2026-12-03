@@ -60,7 +60,8 @@ const GAP = 1;
 const GLYPH_H = 5;
 const LABEL_PAD = 3;
 const RING_HZ = 2;
-const UNDERLINE_W = 5;
+const UNDERLINE_W = 9;
+const UNDERLINE_H = 2;
 const WINDOW = 5;
 const PANEL_MAX_ROWS = 6;
 
@@ -167,14 +168,14 @@ export function drawChart(r: Renderer, x: number, y: number, o: ChartOpts): void
       r.rect(cx, cy, cw, 1, ramp.light);
       textOpts.color = code === 'H' || code === 'P' ? INK : CREAM.hot;
       r.text(code === 'd' ? 'D' : code, cx + (cw >> 1), cy + textDy, textOpts);
-      // "Double, else stand": the stand colour under the D.
+      // "Double, else stand": the stand colour under the D, bright enough to read at 1×.
       if (code === 'd') {
         r.rect(
           cx + ((cw - UNDERLINE_W) >> 1),
           cy + textDy + GLYPH_H + 1,
           UNDERLINE_W,
-          1,
-          BURGUNDY.base,
+          UNDERLINE_H,
+          BURGUNDY.light,
         );
       }
     }
@@ -206,13 +207,17 @@ function groupEnd(row: number): number {
 }
 
 /**
- * The rows the in-run panel shows. Six rows or fewer: all of them. Otherwise the five-row
+ * The rows the in-run panel shows. Six rows or fewer: all of them (unless `currentRow` is
+ * not one of them: then the window around it in its whole group). Otherwise the five-row
  * window centred on `currentRow`, clamped inside its group (hard, soft or pairs) and to
  * the unit's rows in that group. With `currentRow < 0`: the first five of the first group
  * present.
  */
 export function windowRows(unitRows: readonly number[], currentRow: number): number[] {
-  if (unitRows.length <= PANEL_MAX_ROWS) return unitRows.slice();
+  // A decision on a row the unit does not teach (the third card of a doubling lesson, a
+  // split hand) must still be on the chart: the window moves to that row's neighbourhood.
+  const outside = currentRow >= 0 && currentRow < ROW_COUNT && !unitRows.includes(currentRow);
+  if (unitRows.length <= PANEL_MAX_ROWS && !outside) return unitRows.slice();
   let anchor = currentRow;
   if (anchor < 0 || anchor >= ROW_COUNT) {
     anchor = unitRows[0] as number;

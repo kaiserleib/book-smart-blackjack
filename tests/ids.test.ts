@@ -25,10 +25,10 @@ const SPRITE_PREFIXES = [
   'fx',
 ];
 
-// While the game is being built in waves, events and sounds land before the code that
-// uses them. With this on, "nothing emits it yet" and "nothing plays it yet" pass.
-// The integration ticket (T21) turns it off and fills in the exact lists below.
-const BUILDING = true;
+// Off since the integration ticket: every event is emitted and heard and every sound is
+// played, except what the two exact lists below name. Turn it on only while a wave of
+// parallel tickets lands events and sounds ahead of the code that uses them.
+const BUILDING = false;
 
 function sources(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -56,11 +56,13 @@ describe('id audit', () => {
     const emitted = new Set(matches(/\bemit\(\s*'([a-zA-Z]+)'/g));
     const heard = new Set(matches(/\bon\(\s*'([a-zA-Z]+)'/g));
     if (BUILDING) return;
-    // Emitted by nobody on purpose.
-    const unemitted: string[] = [];
+    // Emitted by nobody on purpose: fx freezes the frame itself on a wrong play, and the
+    // event stays in the contract for anything that wants a freeze later.
+    const unemitted: string[] = ['hitstop'];
     expect(keys.filter((k) => !emitted.has(k)).sort()).toEqual(unemitted.sort());
     // Heard by nobody on purpose: a marker for tools and tests.
-    const silent: string[] = [];
+    // Views read `table.phase` and `world.prompt` instead; bots, tools and tests listen.
+    const silent: string[] = ['insuranceOffered', 'promptOpened'];
     expect(keys.filter((k) => !heard.has(k)).sort()).toEqual(silent.sort());
   });
 
@@ -76,6 +78,10 @@ describe('id audit', () => {
       ...matches(/emit\(\s*'sfx',\s*\{\s*id:[^}]*?:\s*'([a-z_]+)'/g),
       ...matches(/\bsfx\('([a-z_]+)'\)/g),
       ...matches(/\bplaySfx\('([a-z_]+)'/g),
+      // A table of ids keyed by something else (`RESULT_SFX` in the table module).
+      ...matches(/\b[A-Z]+_SFX\b[^=\n]*=\s*\{([^}]*)\}/g).flatMap((body) =>
+        matches(/:\s*'([a-z_]+)'/g, body),
+      ),
     ]);
     const known = new Set<string>(SFX_IDS);
     expect([...used].filter((id) => !known.has(id))).toEqual([]);

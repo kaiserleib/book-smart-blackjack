@@ -157,6 +157,7 @@ describe('applyLesson', () => {
     expect(record).toEqual({
       xp: 36,
       bonus: XP.lessonDone + XP.firstOfDay,
+      bonusParts: { done: XP.lessonDone, passed: 0, flawless: 0, firstOfDay: XP.firstOfDay },
       totalXp: 36 + XP.lessonDone + XP.firstOfDay,
       rankBefore: 0,
       rankAfter: 0,

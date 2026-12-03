@@ -5,6 +5,7 @@ import { DebugOverlay } from './debug/overlay';
 import { Display } from './engine/display';
 import { Loop } from './engine/loop';
 import { SceneManager } from './engine/scene';
+import { hintChoice } from './game/hint';
 import { hudLayout, setHudViewport } from './game/hud';
 import { CanvasRenderer } from './gfx/canvasRenderer';
 import { setHitstopSink } from './gfx/fx';
@@ -13,6 +14,7 @@ import { getSettings, onSaveChange } from './meta';
 import { platform, requestPersistentStorage } from './platform';
 import { registerServiceWorker, selectPlatform } from './platform/select';
 import { flow, initFlow } from './scenes/flow';
+import type { Choice } from './sim/types';
 import { GameScene } from './scenes/GameScene';
 import { applySettings, bindWasdNav, isUiScene, MenuScene, setMinHitSize } from './ui';
 
@@ -77,6 +79,13 @@ if (import.meta.env.DEV) {
     /** The run's world, also while a pause or results overlay is on top of it; null in menus. */
     get world() {
       return currentWorld();
+    },
+    /** Queues a press on the lesson in progress, as a tap would; nothing in menus. */
+    press: (choice: Choice): void => GameScene.current?.press(choice),
+    /** The right press at this moment (see `hintChoice`), or null. */
+    hint: (): Choice | null => {
+      const w = currentWorld();
+      return w ? hintChoice(w) : null;
     },
     /** CSS-px centre of the HUD's pause button. */
     pause: () => {

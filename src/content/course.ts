@@ -39,6 +39,8 @@ export const INSURANCE_FROM_UNIT = 4;
 /** A Floor streak this long earns unit 12's chip. */
 export const FLOOR_CHIP_STREAK = 50;
 export const STRIKES = 3;
+/** `Lesson.misses` keeps this many unique wrong decisions. */
+export const MISSES_KEPT = 12;
 
 type UnitSeed = Omit<UnitDef, 'n' | 'id' | 'lessons'>;
 const hands = (title: string, r: number[], insurance = false): UnitSeed => ({

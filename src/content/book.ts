@@ -56,6 +56,8 @@ export const CELL_COUNT = ROW_COUNT * COL_COUNT;
 /** "Never take insurance": the one item that is not a chart cell. */
 export const INSURANCE_ITEM = CELL_COUNT;
 export const ITEM_COUNT = CELL_COUNT + 1;
+/** The book's answer to the insurance item: the one answer that is not a chart cell. */
+export const INSURANCE_ANSWER = 'noInsure' as const;
 
 /** Column headers, left to right. */
 export const COL_LABELS: readonly string[] = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'A'];

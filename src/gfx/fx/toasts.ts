@@ -1,15 +1,15 @@
 import { measure } from '../font';
-import { HUES, VOID, WHITE } from '../palette';
+import { BRASS, BURGUNDY, CREAM } from '../palette';
 import type { Renderer, TextOpts } from '../renderer';
 
 export const TOAST_TIME = 1.2;
 const TOAST_IN = 0.1;
 const TOAST_OUT = 0.15;
 export const TOAST_QUEUE_MAX = 8;
-/** In the top third of the 400 px playfield. */
-export const TOAST_Y = 112;
+/** In the top third of the 400 px playfield: between the dealer's total and the player's cards. */
+export const TOAST_Y = 128;
 const TOAST_H = 13;
-const TEXT_OPTS: TextOpts = { font: 'ui', color: WHITE, align: 'center' };
+const TEXT_OPTS: TextOpts = { font: 'ui', color: CREAM.hot, align: 'center' };
 
 /** One-line banners, one at a time; the rest wait in a short queue. */
 export class Toasts {
@@ -60,9 +60,9 @@ export class Toasts {
     const w = Math.round(this.w * k);
     if (w < 2) return;
     const x = Math.round(cx - w / 2);
-    r.rect(x, TOAST_Y, w, TOAST_H, VOID.void);
-    r.rect(x, TOAST_Y, w, 1, HUES.pink);
-    r.rect(x, TOAST_Y + TOAST_H - 1, w, 1, HUES.cyan);
+    r.rect(x, TOAST_Y, w, TOAST_H, BURGUNDY.dark);
+    r.rect(x, TOAST_Y, w, 1, BRASS.light);
+    r.rect(x, TOAST_Y + TOAST_H - 1, w, 1, BRASS.base);
     if (k >= 1) r.text(this.text, cx, TOAST_Y + 3, TEXT_OPTS);
   }
 

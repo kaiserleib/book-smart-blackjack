@@ -78,8 +78,9 @@ export class PauseOverlay extends MenuScene {
     else if (it.id === 'restart') this.later(() => game.restart());
     else if (game.endless) {
       this.later(() => {
-        game.cashOut();
-        flow.closeOverlay();
+        // Nothing answered: nothing to cash out, so it leaves like any other lesson.
+        if (game.cashOut()) flow.closeOverlay();
+        else game.quit();
       });
     } else this.later(() => game.quit());
   }

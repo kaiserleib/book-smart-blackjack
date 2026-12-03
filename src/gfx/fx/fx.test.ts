@@ -9,7 +9,7 @@ import { platform, setPlatform, type HapticKind } from '../../platform';
 import { setTable } from '../../sim/fixtures';
 import { WORLD_H } from '../../sim/types';
 import { createWorld, type World } from '../../sim/world';
-import { HUES, WHITE } from '../palette';
+import { BRASS, CREAM, WHITE } from '../palette';
 import type { Renderer } from '../renderer';
 import { DEALER_X, DEALER_Y, HAND_Y, handX } from './fxSystem';
 import { Fx, fxFor, fxModule, hapticsAreEnabled, setHapticsEnabled, setHitstopSink } from './index';
@@ -191,8 +191,8 @@ describe('Toasts', () => {
 
 describe('ScorePopups', () => {
   it('bigger scores read hotter', () => {
-    expect(popupColor(10)).toBe(HUES.cyan);
-    expect(popupColor(50)).toBe(HUES.yellow);
+    expect(popupColor(10)).toBe(CREAM.light);
+    expect(popupColor(50)).toBe(BRASS.hot);
     expect(popupColor(100)).toBe(WHITE);
   });
 

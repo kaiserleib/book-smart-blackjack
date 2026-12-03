@@ -7,6 +7,8 @@ import type { World } from '../sim/world';
 export const SLOW_FRAME_MS = 50;
 const WINDOW_MS = 1000;
 const COLOR = '#78f878';
+/** Playfield y of the readout's first line: under the tray, beside the player's cards. */
+const READOUT_Y = 132;
 
 /** One window's numbers, all ms except the rates. */
 export interface PerfWindow {
@@ -154,7 +156,7 @@ export class DebugOverlay {
     };
   }
 
-  /** Drawn in buffer coordinates, under the HUD's top row. */
+  /** Drawn in buffer coordinates, on the empty felt left of the player's hand (clear of Vig). */
   draw(r: Renderer, world: World | null): void {
     const offsetY = r.offsetY;
     const sx = r.shakeX;
@@ -162,8 +164,7 @@ export class DebugOverlay {
     r.offsetY = r.shakeX = r.shakeY = 0;
     const s = this.last;
     const o = { color: COLOR, font: 'small' } as const;
-    // Clear of the HUD's 9 px top row, band or no band.
-    const y = hudLayout().topRowY + 12;
+    const y = hudLayout().pfTop + READOUT_Y;
     r.text(`FPS ${s.fps.toFixed(0)} TPS ${s.tps.toFixed(0)}`, 2, y, o);
     r.text(`SIM ${s.sim.toFixed(2)} MAX ${s.simMax.toFixed(1)}`, 2, y + 7, o);
     r.text(`RND ${s.render.toFixed(2)} MAX ${s.renderMax.toFixed(1)}`, 2, y + 14, o);

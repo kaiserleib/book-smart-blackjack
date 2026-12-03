@@ -4,7 +4,7 @@
 // The page's clock is virtual: every captured frame is exactly one 60 Hz display
 // frame, so the footage never stutters however slow the capture is. Audio renders
 // through an OfflineAudioContext stepped on the same clock, so it is sample-locked
-// to the frames. The sim tests' god bot plays (tools/autopilot.mjs). Frames land as PNGs at
+// to the frames. The book plays, through the dev hooks (tools/autopilot.mjs). Frames land as PNGs at
 // logical resolution next to `audio.wav` and `log.json`; edit.mjs cuts and upscales.
 import { chromium } from '@playwright/test';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -240,7 +240,7 @@ await step(2);
 await page.keyboard.press('Shift');
 await step(2);
 await page.evaluate(muteMusic);
-await page.evaluate(installBot, { skill: clip.skill ?? 'expert', events: LOG_EVENTS });
+await page.evaluate(installBot, { events: LOG_EVENTS });
 
 const total = Math.round((pre + clip.len) * FPS);
 const first = Math.round(pre * FPS);

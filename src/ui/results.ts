@@ -1,6 +1,6 @@
 import { itemName } from '../content/book';
 import { ACTION_VERB, VIG_LINES } from '../content/vig';
-import { RANKS, XP } from '../content/xp';
+import { RANKS } from '../content/xp';
 import type { LessonSummary } from '../game/lesson';
 import type { LessonRecord } from '../meta';
 import type { LessonKind, Miss } from '../sim/types';
@@ -81,23 +81,22 @@ const TITLES: Readonly<Record<Outcome, string>> = {
 };
 
 /**
- * The bonus the save added, split into its parts. The rules are the save's
- * (`applyLesson`); if the parts ever stop adding up to what it paid, one plain line
- * says the true amount instead.
+ * The bonus the save added, one line per part (`LessonRecord.bonusParts`). If the parts
+ * ever stop adding up to what it paid, one plain line says the true amount instead.
  */
 export function bonusLines(d: ResultsInput): string[] {
-  const s = d.summary;
+  const parts = d.record.bonusParts;
   const out: string[] = [];
   let sum = 0;
   const add = (xp: number, label: string): void => {
+    if (xp <= 0) return;
     out.push(`+${xp} ${label}`);
     sum += xp;
   };
-  if (s.completed) add(XP.lessonDone, 'DONE');
-  if (s.completed && d.kind === 'test') add(XP.testPassed, 'PASSED');
-  if (s.completed && s.decisions > 0 && s.right === s.decisions && s.checksRight === s.checks)
-    add(XP.flawless, 'FLAWLESS');
-  if (d.record.streakGrew) add(XP.firstOfDay, 'FIRST TODAY');
+  add(parts.done, 'DONE');
+  add(parts.passed, 'PASSED');
+  add(parts.flawless, 'FLAWLESS');
+  add(parts.firstOfDay, 'FIRST TODAY');
   if (sum === d.record.bonus) return out;
   return d.record.bonus > 0 ? [`+${d.record.bonus} BONUS`] : [];
 }

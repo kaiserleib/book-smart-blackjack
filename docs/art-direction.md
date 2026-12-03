@@ -85,14 +85,14 @@ Shake is capped at 3 px (`SHAKE_MAX`); hitstop at 0.12 s.
 |---|---|
 | card dealt | slides from the shoe to its slot in 0.15 s, ease-out; lands with a 1 px bounce |
 | hole card revealed | flips: width squashes to 2 px and back over 0.2 s |
-| right decision | `icon_tick` pops beside the hand for 0.5 s; XP popup rises from the hand |
-| wrong decision | shake 3 px / 0.25 s; `stamp_wrong` scales in from 2× to 1× over 0.12 s onto the hand and stays through the settle; the screen flashes `ALERT.dark` at 30% for 2 frames; heavy haptic |
+| right decision | `icon_tick` pops beside the hand for 0.5 s; XP popup rises from just above the hand (y 148), never over the cards |
+| wrong decision | shake 3 px / 0.25 s; `stamp_wrong` scales in from 2× to 1× over 0.12 s onto the hand, holds 0.6 s, fades to 30% over 0.25 s and stays as a ghost through the settle (the insurance stamp on the dealer's cards goes when its feedback ends); the screen flashes `ALERT.dark` at 30% for 2 frames; heavy haptic |
 | strike | the pip fills with a white flash |
 | third strike | everything outside a 60 px circle on the player's cards dims to 20% over 0.6 s; `stamp_out` lands |
 | hand won | `chip_bet` slides from the dealer to the bet spot |
 | lesson passed | 12 brass sparks from the progress bar |
 | perfect test | 40 chips fall the height of the screen over 1.5 s |
-| cell mastered | toast, a brass ring from the book panel |
+| cell mastered | toast (burgundy bar, brass trim, y 128: between the dealer's total and the player's cards), a brass ring from the book panel |
 
 ## Typography
 An **8 px bitmap font** (`'ui'`) and a **small HUD font** (`'small'`), both glyph grids in code (`src/gfx/font.ts`): uppercase, digits, punctuation. Text gets a 1 px drop shadow by default; text on cream (cards, hit button) is `INK` with no shadow. The user likes this font as it is: do not change it.

@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
 import {
   collectErrors,
+  hint,
   pausePoint,
   playUntil,
+  press,
   probe,
   tapItem,
   waitForScene,
@@ -87,5 +89,32 @@ test('a finished lesson is saved: CONTINUE returns to the course with the next l
   await tapItem(page, 'CourseScene', 'u1-peek');
   await waitForScene(page, 'GameScene');
   expect(((await probe(page)) as WorldProbe).lesson).toBe('u1-peek');
+  expect(errors).toEqual([]);
+});
+
+test('the dev hooks play by the book: hint() and press() finish a test without a strike', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.goto(`${URL}&lesson=u1-test&t=22`);
+  await waitForScene(page, 'GameScene');
+  const end = Date.now() + 60_000;
+  for (;;) {
+    const w = (await probe(page)) as WorldProbe;
+    if (w.phase !== 'play') break;
+    if (Date.now() > end) throw new Error(`still at ${w.counted} hands`);
+    const h = await hint(page);
+    if (h) await press(page, h);
+    await page.waitForTimeout(40);
+  }
+  const w = (await probe(page)) as WorldProbe;
+  expect(w.counted).toBe(25);
+  expect(w.lives, 'no strike taken').toBe(3);
+  expect(w.xp).toBeGreaterThanOrEqual(30);
+  // In menus there is nothing to hint at, and a press is ignored.
+  await tapItem(page, 'ResultsOverlay', 'continue');
+  await waitForScene(page, 'CourseScene');
+  expect(await hint(page)).toBeNull();
+  await press(page, 'hit');
   expect(errors).toEqual([]);
 });

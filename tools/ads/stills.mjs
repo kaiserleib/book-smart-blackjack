@@ -23,8 +23,8 @@ const SHOTS = [
 ];
 /** The pitch line under every still, and the second line on the landscape one. */
 const PITCH = ['PLAY FREE. NO ADS.', 'IPHONE + ANDROID'];
-/** Buffer row where the title screen's logo starts at 240x427 (TitleScene: 16% down). */
-const LOGO_Y = 62;
+/** Buffer row where the title screen's logo starts at 240x427 (TitleScene: 30 + 0.3 x (h - 400)). */
+const LOGO_Y = 38;
 /** Frame of the `title` clip to take the logo from: after its drop-in. */
 const TITLE_FRAME = 200;
 

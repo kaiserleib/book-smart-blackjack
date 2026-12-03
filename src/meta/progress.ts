@@ -73,11 +73,20 @@ export function checkAccuracy(save: Readonly<SaveData>): number {
   return s.checks > 0 ? s.checksRight / s.checks : 0;
 }
 
+export interface BonusParts {
+  done: number;
+  passed: number;
+  flawless: number;
+  firstOfDay: number;
+}
+
 export interface LessonRecord {
   /** XP earned by answers during the lesson (`summary.xp`). */
   xp: number;
   /** XP added on top at record time: finished, test passed, flawless, first of the day. */
   bonus: number;
+  /** `bonus` by what earned it; a part that was not earned is 0. */
+  bonusParts: BonusParts;
   /** The save's XP after both. */
   totalXp: number;
   /** Indexes into `RANKS`. */
@@ -124,11 +133,14 @@ export function applyLesson(
 
   const passed = done && spec?.kind === 'test';
   const firstOfDay = done && save.streak.lastDay !== today;
-  let bonus = 0;
-  if (done) bonus += XP.lessonDone;
-  if (passed) bonus += XP.testPassed;
-  if (done && decisions > 0 && right === decisions && checksRight === checks) bonus += XP.flawless;
-  if (firstOfDay) bonus += XP.firstOfDay;
+  const flawless = done && decisions > 0 && right === decisions && checksRight === checks;
+  const bonusParts: BonusParts = {
+    done: done ? XP.lessonDone : 0,
+    passed: passed ? XP.testPassed : 0,
+    flawless: flawless ? XP.flawless : 0,
+    firstOfDay: firstOfDay ? XP.firstOfDay : 0,
+  };
+  const bonus = bonusParts.done + bonusParts.passed + bonusParts.flawless + bonusParts.firstOfDay;
 
   const unitId = unitIdOfLesson(id);
   const lessons = done ? [...prev.lessons, id] : prev.lessons;
@@ -161,6 +173,7 @@ export function applyLesson(
     record: {
       xp,
       bonus,
+      bonusParts,
       totalXp: progress.xp,
       rankBefore: rankIndex(prev.xp),
       rankAfter: rankIndex(progress.xp),

@@ -137,10 +137,13 @@ export class GameScene implements Scene {
     flow.launch(again);
   }
 
-  /** The Floor's way out: ends the run as finished, and the results follow. */
-  cashOut(): void {
+  /**
+   * The Floor's way out: ends the run as finished, and the results follow. False with
+   * nothing answered yet: there is nothing to cash, and the caller should `quit()` instead.
+   */
+  cashOut(): boolean {
     const w = this.world;
-    if (w) cashOut(w);
+    return w !== null && cashOut(w);
   }
 
   /** Opens the pause overlay now (page hidden: no tick will run until it is back). */
@@ -148,6 +151,15 @@ export class GameScene implements Scene {
     this.pauseWanted = false;
     if (!this.game || this.recorded) return;
     flow.pause(this);
+  }
+
+  /**
+   * Queues a press for the next tick, as a tap on that button would (the `__game.press`
+   * dev hook: the autopilot, e2e). Ignored under an overlay and once the lesson is over.
+   */
+  press(choice: Choice): void {
+    if (this.recorded || flow.top() !== this) return;
+    this.choice = choice;
   }
 
   onPointer(e: ScenePointer): void {
