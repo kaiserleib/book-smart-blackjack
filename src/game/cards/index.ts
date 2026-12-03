@@ -1,5 +1,16 @@
-// STUB (T01 fills this): the blackjack rules engine. Pure functions over `Card[]`,
-// `Hand` and `Table` data: building and shuffling a shoe, legal actions, the dealer's
-// draw rule, settling. No world, no events, no drawing. The arithmetic every module
-// shares (totals, Hi-Lo, true count) is already in `src/content/rules.ts`.
-export {};
+// The blackjack rules engine. Pure functions over `Card[]` and `Hand`: no world, no events,
+// no drawing. The arithmetic every module shares (totals, Hi-Lo, true count) is in
+// `src/content/rules.ts`.
+export { buildShoe, countOf, pullNot, pullRank, pullValue, ranksLeft, shuffle } from './shoe';
+export {
+  canDouble,
+  canSplit,
+  dealerHasBlackjack,
+  dealerShouldDraw,
+  isBlackjack,
+  isFinished,
+  legalActions,
+  newHand,
+  totalText,
+} from './hand';
+export { bestResult, settleHand } from './settle';
