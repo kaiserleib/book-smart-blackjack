@@ -1,5 +1,5 @@
 # T04 — Vig: his sprites and everything he says
-Status: todo
+Status: done
 Wave: 1 · Depends on: T00 · Blocks: T14, T19, T22
 
 ## Goal
@@ -29,9 +29,9 @@ Everything else is read-only. This ticket's file (`tickets/T04-vig-art-lines.md`
 `src/content/vig.test.ts`: every mood has at least its required count; every line, with placeholders filled by their longest values (`{hand}` = `HARD 17 OR MORE`, `{up}` = `10`, `{did}` = `TOOK INSURANCE`, `{should}` = `TAKE INSURANCE`, `{n}` = `-12`), wraps to at most 4 lines of 29 characters; every line is upper case and uses only characters the `ui` font has (check against `src/gfx/font.ts`); no unknown placeholders; no duplicate lines. All six sprites exist with the right frame counts.
 
 ## Acceptance criteria
-- [ ] The gallery section shows every pose and every line fitting its box, and you have looked at it in a browser (port 5104)
-- [ ] At least 68 lines, all passing the length test
-- [ ] build, test, lint pass; committed
+- [x] The gallery section shows every pose and every line fitting its box, and you have looked at it in a browser (port 5104)
+- [x] At least 68 lines, all passing the length test
+- [x] build, test, lint pass; committed
 
 ## Out of scope
 When Vig speaks and the bubble's drawing: T14. The title screen's greeting: T19.
@@ -43,7 +43,31 @@ Reads `sim/types.ts` (`VigMood`). No changes planned.
 Dev server `5104` (`npm run dev -- --port 5104`), always with `?mute` on the URL. E2E: `E2E_PORT=5154 npm run e2e`.
 
 ## Contract changes
-*(Filled in by the implementer.)* Every change made to a contract file or outside **Owns**, or "None".
+None. Nothing outside **Owns** was touched. `VIG_LINES` keeps its name and type.
 
 ## Notes
-*(Filled in by the implementer.)* The API later tickets will use (exports, layers, events), decisions made where the brief was open, what was not verified, and follow-ups.
+**Looked at:** the gallery's Vig section on port 5104, through a headless Playwright screenshot (no interactive browser tool was used). All six poses at 1× and 3×, all three frame phases of the animated ones, and all 83 lines in their 180×46 boxes: nothing overflows, and no line needs more than 3 rows with the longest fills.
+
+**Sprites** (`src/art/vig.sprites.ts`): `vig_idle` 3f (rest, blink, glance), `vig_deal` 2f (card held at the vest, then laid out to his left), `vig_scold` 3f (left wing raised, wing flat on the felt with impact ticks, then the same with the head sunk 2 px), `vig_nod` 2f, `vig_point` 1f (right wing, pointing to screen right), `vig_shrug` 1f. All 40×48, `anchor: 'bottom'`: draw at (centre x, counter line y). The last pixel row has no outline because the body carries on behind the counter, so something (the rail) should cover or meet that row. Each pose is `TORSO` + wing patches + `HEAD` + one `EYE_*` patch + `TIE`, stamped with `over()`.
+
+**Lines** (`src/content/vig.ts`): 83 in all (open 12, scold 17, scoldWon 6, praise 8, console 6, count 4, strike 3, out 3, pass 6, guilt 12, shuffle 3, burn 3). Exports: `VIG_LINES`, `OPEN_LINES` (+ type `OpenKind`), `GUILT_LINES` (+ type `GuiltKind`), `ACTION_PAST`, `ACTION_VERB`, `fillLine`, `wrapLine`, and the constants `VIG_LINE_WIDTH` (29) and `VIG_MAX_ROWS` (4).
+
+**Decisions made where the brief was open**
+- Vig's head is in profile facing screen right (that is what makes it "one bright eye"), body facing front. The eye is brass with a white glint.
+- No shirt: the vest's V shows chest feathers, so he stays in the three named ramps. `CREAM` is used only for the card in `vig_deal`, and `WHITE` for the eye glint.
+- The scold reads as disappointment through a flat lowered brow, a half lid and a sinking head; the beak stays shut in every pose.
+- The grids were roughed out with a throwaway shape script and then frozen as literal string grids in the source; nothing is generated at run time.
+- `GUILT_LINES` and `OPEN_LINES` are `Readonly<Record<…, readonly string[]>>` rather than mutable `string[]`.
+- `fillLine` leaves a placeholder it has no value for as written (`{up}` stays `{up}`), so a missing value is visible rather than silently blank.
+- `wrapLine` breaks a single word longer than the width across rows instead of overflowing.
+- 11 of 17 scold lines (65%) use placeholders. The other 6 are safe when the caller has no hand to name.
+- The `pass` lines are all true of any pass; none claims a perfect score. `week` guilt lines don't use `{n}`.
+- The test also wraps every line with `{up}` = `ACE`, so T14 may spell the ace out.
+
+**Follow-ups**
+- T14: `{up}` reads best as `2`…`10` and `ACE` ("AGAINST A" is odd). Scold lines put `{did}` after "YOU" and `{should}` after "THE BOOK SAYS", and one starts a sentence with each, so pass `ACTION_PAST[...]` and `ACTION_VERB[...]` unchanged. For an insurance mistake there is no natural `{hand}`: either pass something like `INSURANCE` knowing some lines read stiffly, or pick only from scold lines without `{hand}`/`{up}` (filter with a regex on the line).
+- T14: suggested frame times: idle rest ~3 s, blink 0.12 s, glance ~0.8 s; scold 0.15 s raised, 0.12 s slam, then hold the glare.
+- T19: pick the title greeting from `GUILT_LINES[kind]` and fill `{n}` for `days`.
+- `vig_point` points to screen right; the renderer's `flipX` gives the other side if the walk-out wants it.
+
+**Not verified:** Vig on the real table background at his real position (T12/T14 own that), and on a physical phone.
