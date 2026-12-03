@@ -1,5 +1,5 @@
 # T01 — Cards: the rules engine
-Status: todo
+Status: done
 Wave: 1 · Depends on: T00 · Blocks: T10, T21
 
 ## Goal
@@ -36,9 +36,9 @@ Everything else is read-only. This ticket's file (`tickets/T01-cards.md`) is you
 Vitest beside the source. A shuffled shoe has 312 cards, 24 of each rank, and the same seed gives the same order. Every row of the rules table has a test: soft 17 stands; split aces can't double or hit beyond one card is the table's job but `legalActions` must refuse double on a split ace; K+Q can split; a second split is refused; a two-card 21 after a split is a `win`, not a `blackjack`; doubled win is +2; blackjack vs dealer blackjack pushes; `pullRank` keeps the multiset of the shoe unchanged and never touches cards before `pos`.
 
 ## Acceptance criteria
-- [ ] `npm run test` covers every exported function
-- [ ] A property-style test: 2,000 random rounds played with the functions never produce a negative shoe position, a hand over 21 that is not `bust`, or a net outside {−2, −1, 0, 1, 1.5, 2}
-- [ ] build, test, lint pass; committed
+- [x] `npm run test` covers every exported function
+- [x] A property-style test: 2,000 random rounds played with the functions never produce a negative shoe position, a hand over 21 that is not `bust`, or a net outside {−2, −1, 0, 1, 1.5, 2}
+- [x] build, test, lint pass; committed
 
 ## Out of scope
 World state, phases, timing, events: T10. Choosing which cards to stack: T02.
@@ -50,7 +50,34 @@ Reads `sim/types.ts`. No changes planned.
 Dev server `5101` (`npm run dev -- --port 5101`), always with `?mute` on the URL. E2E: `E2E_PORT=5151 npm run e2e`.
 
 ## Contract changes
-*(Filled in by the implementer.)* Every change made to a contract file or outside **Owns**, or "None".
+None. Nothing outside `src/game/cards/**` and this file was touched.
 
 ## Notes
-*(Filled in by the implementer.)* The API later tickets will use (exports, layers, events), decisions made where the brief was open, what was not verified, and follow-ups.
+**API** (all from `src/game/cards/index.ts`; pure, no module export, so `src/game/modules.ts` is unaffected):
+`buildShoe`, `shuffle`, `pullRank`, `pullValue`, `pullNot`, `ranksLeft`, `countOf` (`shoe.ts`); `newHand`, `legalActions`, `canDouble`, `canSplit`, `isFinished`, `dealerShouldDraw`, `isBlackjack`, `dealerHasBlackjack`, `totalText` (`hand.ts`); `settleHand`, `bestResult` (`settle.ts`). `testkit.ts` is a test helper (`cards('A', 'K', '7h')`), not exported from the index.
+
+**Decisions where the brief was open**
+- **`isFinished(hand)` is an extra export**, not in the brief: true when the rules leave no decision (total ≥ 21 including a blackjack, doubled with its third card, split ace with its second card). T10 should set `hand.done = isFinished(hand)` after every card rather than restating those rules. Nothing here ever writes `hand.done`.
+- **`newHand` always returns `done: false`**, even for a two-card 21. The table decides when a hand is done (see `isFinished`).
+- **`canDouble` and `canSplit` are false on a done hand**, so `legalActions` on a done hand writes four falses.
+- **A "split ace" is a `fromSplit` hand whose first card is an ace.** T10 must keep the original card at index 0 when it splits (the natural way). An ace drawn onto a split 5 can still double.
+- **A one-card hand** (a split hand waiting for its second card) reports hit and stand legal, double and split not. T10 should deal the second card before asking for a decision.
+- **`settleHand` does not mutate the hand**: the table writes `hand.result`. It returns a fresh object per call (once per hand per round, not a hot path).
+- **Settle order**: bust first (a bust is `bust` even against a dealer blackjack or a dealer bust), then player blackjack (push against a dealer blackjack), then dealer blackjack beats everything else, including a drawn 21 and a split A+K, at −1 (−2 if doubled; the peek makes that unreachable at the table).
+- **`bestResult([])` is `lose`.**
+- **`pullValue`** takes blackjack values 1..10 (1 = ace) and picks the first match at index ≥ `pos`, which is the nearest. All three pull functions swap, so the displaced card goes to where the pulled one was; with the wanted card already at `pos` they return true and move nothing. **`pullNot`** returns false if every remaining card matches the predicate.
+- **`ranksLeft`** also zeroes `out[0]`, so a reused array needs no clearing by the caller.
+- **`buildShoe` order**: deck by deck, suits in `SUITS` order, ace to king. All shoes share 52 frozen `Card` objects.
+- **`shuffle`** makes exactly `n − 1` calls to `rng.int`.
+- **`totalText`**: `totalText(cards, blackjack = false)`. A soft 21 reads `"21"`, not `"SOFT 21"`; an empty hand reads `"0"`.
+- `RULES.maxSplits`, `doubleAfterSplit`, `dealerStandsSoft17`, `dealerStand` and `blackjackPays` are read rather than hardcoded.
+- `hand.ts` has a private allocation-free `bestTotal` because `handTotal` in `content/rules.ts` returns an object and requirement 2 asks for no allocation in `legalActions` and `dealerShouldDraw`. It is a second copy of the ace arithmetic; a test checks it against `handTotal` for every hand of up to three cards. If `content/rules.ts` gains a number-only total, drop it.
+
+**Not verified**
+- Nothing here is visual, so no browser was opened and the dev server and e2e were not run (nothing imports this folder yet).
+- "No allocation" in the listed functions is by reading the code, not measured.
+- Insurance is not handled here (no function was asked for); its payout is T10's, from `RULES.insurancePays`.
+
+**Follow-ups**
+- T10: use `isFinished`, `settleHand`, `bestResult`; pass `table.hands.length` as `handCount`.
+- T02/T18 (stacking): the pull functions never look before `pos`, so stack from `shoePos` forward in deal order (player, dealer up, player, hole).
