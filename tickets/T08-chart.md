@@ -1,5 +1,5 @@
 # T08 — The chart widget
-Status: todo
+Status: done
 Wave: 1 · Depends on: T00 · Blocks: T15, T20
 
 ## Goal
@@ -30,8 +30,8 @@ Everything else is read-only. This ticket's file (`tickets/T08-chart.md`) is you
 `chartSize` and `cellRect` agree for all 280 cells; `windowRows` cases (unit of 6 rows unchanged; whole book with current row 0, 9, 10, 17, 18, 27 and −1; always 5 rows inside one group); a recording fake renderer shows `drawChart` issues one fill per cell with the right colour for a sample of cells in both modes, and draws the ring only when `ring` is in `rows`.
 
 ## Acceptance criteria
-- [ ] The gallery section shows all four examples and you have looked at it in a browser (port 5108): letters are legible at 1×
-- [ ] build, test, lint pass; committed
+- [x] The gallery section shows all four examples and you have looked at it in a browser (port 5108): letters are legible at 1×
+- [x] build, test, lint pass; committed
 
 ## Out of scope
 Where and when the chart is shown: T15, T20.
@@ -43,7 +43,26 @@ Reads `gfx/renderer.ts`, `sim/types.ts`. No changes planned.
 Dev server `5108` (`npm run dev -- --port 5108`), always with `?mute` on the URL. E2E: `E2E_PORT=5158 npm run e2e`.
 
 ## Contract changes
-*(Filled in by the implementer.)* Every change made to a contract file or outside **Owns**, or "None".
+None. Only the three owned files and this ticket were touched.
 
 ## Notes
-*(Filled in by the implementer.)* The API later tickets will use (exports, layers, events), decisions made where the brief was open, what was not verified, and follow-ups.
+**API** (`src/gfx/chart.ts`): `drawChart(r, x, y, o)`, `chartSize(o)`, `cellRect(o, x, y, cell)`, `windowRows(unitRows, currentRow)`, the types `ChartOpts` and `ChartRect`, and the constants `CHART_CELL_W` (18), `CHART_CELL_H` (11), `CHART_LABEL_W` (34), `CHART_HEADER_H` (8).
+
+**Layout.** Width is `labelW + 10 * cellW + 9` (223 px at the defaults, so it fits the 240 px screen with 8 px each side if centred). Height is `8 + rows * (cellH + 1) - 1`: an 8 px header line (the 5 px `small` digits, their shadow, and a 1 px gap), then the rows. All 28 rows at `cellH 10` are 315 px tall. Cell `c` of line `i` is at `x + labelW + c * (cellW + 1)`, `y + 8 + i * (cellH + 1)`; `cellRect` returns exactly that, or `null` when the cell's row is not in `rows`. The ring is drawn in the 1 px gap around the cell, so it sticks out 1 px past the chart's box on edge cells (and above the first row into the header gap): leave 1 px of margin.
+
+**Decisions where the brief was open**
+- Row labels and column headers use the `small` font with the default drop shadow; cell letters have no shadow. Labels are right-aligned 3 px short of the first cell.
+- Hidden rows (answers mode only) are `CROW.base` cells with a `CROW.light` top edge and a `CROW.hot` `?`: a neutral colour that is none of the four action colours. `hidden` is ignored in strength mode.
+- The ring's pulse is a hard switch, not a fade: `CREAM.hot` for the first quarter second, `BRASS.light` for the next, twice a second.
+- `ring` works in strength mode too (T20 may want it for a tapped cell). A `ring` whose row is not in `rows`, or `ring: -1`, draws nothing and lights nothing.
+- `windowRows` with more than six unit rows windows over **the unit's rows in the current row's group**, sorted. If the current row is not one of the unit's rows (a review cell from an earlier unit), it windows over that row's whole group instead, so the ringed cell is always visible. It returns fewer than five rows only when the unit has fewer than five rows in that group. It allocates: call it when the current cell changes, not every frame. With six rows or fewer it returns a copy in the order given.
+- Strength is read as `memory.strength[cell]`, clamped to 0..5.
+- The chart draws no background: the caller paints the panel or felt first.
+
+**Looked at** in headless Chromium (Playwright screenshots of `tools/gallery.html?mute` on port 5108, at 1× and 4×): all examples render, the letters and `?` are legible at 1×, the ring and lit headers are right.
+
+**Not verified / follow-ups**
+- The `d` underline (`BURGUNDY.base` on `DENIM.base`, as specified) is faint: visible at 4×, easy to miss at 1×. If T15 or T20 finds "double, else stand" needs to read better, `BURGUNDY.light` or `CREAM.hot` would stand out more; that is a one-constant change in `chart.ts`.
+- The no-allocation rule was met by construction (one module-level text-options object, no arrays or closures in `drawChart`) and not measured with a profiler.
+- `npm run e2e` was not run: nothing in the game uses the chart yet.
+- Only seen in headless Chromium on this machine, not on a phone.
