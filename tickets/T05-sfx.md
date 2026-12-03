@@ -73,12 +73,11 @@ None. Only `src/audio/presets.ts` and `src/audio/presets.test.ts` changed. The `
 - The tests also pin the id list exactly (17 plus the 3 menu ids), so a stray preset fails.
 - The tonal layers follow an event's `pitch`; the noise layers do not (that is how `sfx.ts` works). So pitching `card`, `shuffle` or `book_open` does nothing, and pitching `chip` or `correct` up for a streak works.
 
-**Verified.** `npm run build`, `npm run test` (303 tests) and `npm run lint` pass. `/tools/audio.html?mute` was loaded in headless Chromium: a button exists for each of the 20 ids, and clicking each one raised no page error and no console warning (so no "unknown sfx").
+**Verified.** `npm run build`, `npm run test` (303 tests) and `npm run lint` pass, and so does `E2E_PORT=5155 npm run e2e` (6 of 6). `/tools/audio.html?mute` was loaded in headless Chromium: a button exists for each of the 20 ids, and clicking each one raised no page error and no console warning (so no "unknown sfx").
 
 **Not verified.**
 - How anything sounds (above).
 - Whether those headless clicks actually scheduled Web Audio nodes: I did not confirm the audio context was running in headless Chromium, so "no errors" proves the ids resolve and the page works, and not that every voice schedules cleanly. The existing test that guards exponential ramps (no zero pitch or cutoff) passes for every preset.
-- `npm run e2e` was not run: nothing emits these ids yet and the smoke test does not touch audio.
 
 **Follow-ups.**
 - Someone should audition all 17 by ear before T21 and tune; `caw`, `wrong` and the `shuffle` riffle are the ones to check first.
