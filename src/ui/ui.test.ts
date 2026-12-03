@@ -33,9 +33,6 @@ import {
   BANDS_ALERT,
   BANDS_BRASS,
   BANDS_CREAM,
-  BANDS_CYAN,
-  BANDS_GOLD,
-  BANDS_PINK,
   dim,
   drawBackdrop,
   drawButton,
@@ -227,14 +224,7 @@ describe('theme', () => {
   });
 
   it('heading bands are four palette colours each', () => {
-    for (const bands of [
-      BANDS_GOLD,
-      BANDS_CYAN,
-      BANDS_PINK,
-      BANDS_BRASS,
-      BANDS_CREAM,
-      BANDS_ALERT,
-    ]) {
+    for (const bands of [BANDS_BRASS, BANDS_CREAM, BANDS_ALERT]) {
       expect(bands).toHaveLength(4);
       for (const c of bands) expect(isSnesColor(c)).toBe(true);
     }

@@ -202,8 +202,8 @@ describe('drawChart', () => {
 
       const underline = rects.filter(
         (c) =>
-          c.color === BURGUNDY.base &&
-          c.h === 1 &&
+          c.color === BURGUNDY.light &&
+          c.h === 2 &&
           c.x > rc.x &&
           c.x < rc.x + rc.w &&
           c.y > rc.y &&

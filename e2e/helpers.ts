@@ -117,6 +117,21 @@ export function probe(page: Page): Promise<WorldProbe | null> {
   });
 }
 
+/** What `__game.hint()` says the book would press now, or null. */
+export function hint(page: Page): Promise<string | null> {
+  return page.evaluate(() =>
+    (window as unknown as { __game: { hint(): string | null } }).__game.hint(),
+  );
+}
+
+/** Queues a press through `__game.press()`, as a tap on that button would. */
+export function press(page: Page, choice: string): Promise<void> {
+  return page.evaluate(
+    (c) => (window as unknown as { __game: { press(c: string): void } }).__game.press(c),
+    choice,
+  );
+}
+
 /** CSS-px centre of the HUD pause button. */
 export function pausePoint(page: Page): Promise<Point> {
   return page.evaluate(() => {

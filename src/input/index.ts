@@ -1,5 +1,4 @@
 import type { Display } from '../engine/display';
-import type { GameModule } from '../game/module';
 import { InputManager } from './input';
 import { bindDom, displayMapper } from './pointer';
 
@@ -20,10 +19,3 @@ export function attachInput(display: Display): () => void {
   input.setMapper(displayMapper(display));
   return bindDom(display.canvas, input);
 }
-
-/** Writes `world.input` each tick and draws the floating stick. Not part of headless runs. */
-export const inputModule: GameModule = {
-  name: 'input',
-  systems: [input.system],
-  layers: [input.stickLayer],
-};

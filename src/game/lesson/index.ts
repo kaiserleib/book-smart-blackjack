@@ -4,8 +4,10 @@
 // speak, and ends the lesson. It never touches the cards: the table and the count module
 // do, and the director listens.
 import { INSURANCE_ITEM, ITEM_COUNT } from '../../content/book';
+import { MISSES_KEPT } from '../../content/course';
 import { SRS } from '../../content/srs';
 import { BURN_CARDS, CHECK_EVERY, TAG_LIMITS } from '../../content/timing';
+import { CONSOLE_CHANCE, PRAISE_EVERY } from '../../content/vig';
 import { XP } from '../../content/xp';
 import type { GameEvents } from '../../engine/events';
 import { SUITS, type Card, type LessonSpec, type PromptKind } from '../../sim/types';
@@ -31,17 +33,16 @@ export interface LessonSummary {
   bestStreak: number;
 }
 
-/** Vig praises every this-many credit answers in a row. */
-export const PRAISE_EVERY = 5;
-/** How often Vig consoles a right play that lost. */
-export const CONSOLE_CHANCE = 0.3;
-/** `Lesson.misses` keeps this many. */
-export const MAX_MISSES = 12;
+// The numbers live in `src/content/`; these names are kept for the tests that read them here.
+export { CONSOLE_CHANCE, PRAISE_EVERY };
+export const MAX_MISSES = MISSES_KEPT;
 
-// Where XP pops up (playfield px): over the hand, or over the prompt's buttons.
+// Where XP pops up (playfield px): just above the hand (on the cards it can't be read),
+// above the tag drill's big card, or over the prompt's buttons.
 const HAND_X = 120;
 const SPLIT_X = [66, 174] as const;
-const HAND_Y = 172;
+const HAND_Y = 148;
+const TAG_Y = 128;
 const CHECK_Y = 300;
 
 /** `Prompt.chosen` while it waits for an answer. */
@@ -178,9 +179,16 @@ function finish(w: World): void {
   w.events.emit('runOver', { victory: true });
 }
 
-/** Ends the lesson now as finished (the Floor's CASH OUT). No effect once it is over. */
-export function cashOut(w: World): void {
+/**
+ * Ends the lesson now as finished (the Floor's CASH OUT). False, and nothing happens, once
+ * it is over or before anything has been answered: sitting down and leaving is not a lesson
+ * (no XP, no streak), so the caller should treat that as a quit.
+ */
+export function cashOut(w: World): boolean {
+  const l = w.lesson;
+  if (w.phase !== 'play' || l.decisions + l.checks === 0) return false;
   finish(w);
+  return true;
 }
 
 /** Hands of silent help still to come (0 when it is off). For bots and tests: nothing shows it. */
@@ -299,9 +307,11 @@ function onRoundOver(w: World, e: GameEvents['roundOver']): void {
     l.counted++;
     emitProgress(w);
   }
+  const done = spec.target > 0 && l.counted >= spec.target;
   if (e.wrong > 0 && e.net > 0) {
     w.events.emit('vigSays', { mood: 'scoldWon' });
-  } else if (e.wrong === 0 && e.graded > 0 && e.net < 0 && w.rng.chance(CONSOLE_CHANCE)) {
+  } else if (e.wrong === 0 && e.graded > 0 && e.net < 0 && w.rng.chance(CONSOLE_CHANCE) && !done) {
+    // Not on the lesson's last round: the line would sit half-read under the results.
     w.events.emit('vigSays', { mood: 'console' });
   }
   if (spec.kind === 'peek') {
@@ -310,7 +320,6 @@ function onRoundOver(w: World, e: GameEvents['roundOver']): void {
     if (!isCounting(spec)) l.peeked = false;
   }
 
-  const done = spec.target > 0 && l.counted >= spec.target;
   if (isCounting(spec) && ++d.sinceCheck >= d.checkAfter) {
     d.checkDue = true;
     d.finishDue = done;
@@ -343,7 +352,7 @@ function onPromptAnswered(w: World, e: GameEvents['promptAnswered']): void {
   }
   if (e.right) {
     rightAnswer(w);
-    if (!l.peeked) addXp(w, tag ? XP.tag : XP.check, HAND_X, tag ? HAND_Y : CHECK_Y);
+    if (!l.peeked) addXp(w, tag ? XP.tag : XP.check, HAND_X, tag ? TAG_Y : CHECK_Y);
     return;
   }
   l.streak = 0;
@@ -385,7 +394,8 @@ function nextTag(w: World): void {
   const test = l.spec.kind === 'test';
   const first = test ? TAG_LIMITS.testFirst : TAG_LIMITS.lessonFirst;
   const last = test ? TAG_LIMITS.testLast : TAG_LIMITS.lessonLast;
-  const f = l.spec.target > 0 ? Math.min(1, l.counted / l.spec.target) : 0;
+  // The last card of the lesson gets exactly `last`.
+  const f = l.spec.target > 1 ? Math.min(1, l.counted / (l.spec.target - 1)) : 0;
   const card = TAG_CARDS[w.rng.int(0, TAG_CARDS.length - 1)] as Card;
   openPrompt(w, { kind: 'tag', card, limit: first + (last - first) * f });
 }
@@ -431,9 +441,16 @@ function nextHand(w: World, d: Director): void {
     let item = pickItem(w, d, true);
     let ranks = item >= 0 ? ranksForItem(item, d.left, w.rng) : null;
     if (!ranks && item >= 0) {
-      // The shoe can't make that cell: one more draw, then a fair hand.
+      // The shoe can't make that cell: one more draw, then a fresh shoe (a unit of two
+      // pair rows uses up its ranks long before the cut card). Only if even a fresh
+      // shoe can't make the cell is the hand dealt fair.
       item = pickItem(w, d, false);
       ranks = item >= 0 ? ranksForItem(item, d.left, w.rng) : null;
+      if (!ranks && item >= 0) {
+        newShoe(w, drawBurn(w));
+        ranksLeft(t.shoe, t.shoePos, d.left);
+        ranks = ranksForItem(item, d.left, w.rng);
+      }
     }
     if (ranks && item >= 0) {
       plan.p1 = ranks.p1;

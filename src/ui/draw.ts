@@ -6,13 +6,10 @@ import {
   BRASS,
   BURGUNDY,
   CREAM,
-  CYAN,
   FELT,
   INK,
-  PINK,
   SHADE,
   UI,
-  VIOLET,
   WOOD,
   type ColorRamp,
 } from '../gfx/palette';
@@ -25,11 +22,6 @@ export const TEXT = UI.text;
 export const DIM = UI.textDim;
 export const GOLD = UI.textGold;
 export const ITEM = CREAM.light;
-
-// The scaffold's scenes still pass its neon ramps and colours. They are read as "the
-// default" here so the old menus take the theme untouched; T19 stops passing them.
-const SCAFFOLD_ACCENTS: ReadonlySet<ColorRamp> = new Set([PINK, CYAN, VIOLET]);
-const SCAFFOLD_TEXT: Readonly<Record<string, string>> = { [PINK.light]: BURGUNDY.hot };
 
 /** Darkens everything drawn so far (overlays over a frozen scene). */
 export function dim(r: Renderer, alpha = 0.6): void {
@@ -52,7 +44,7 @@ export function drawPanel(
   h: number,
   accent: ColorRamp = BRASS,
 ): void {
-  drawWindow(r, x, y, w, h, SCAFFOLD_ACCENTS.has(accent) ? UI.border : accent.base);
+  drawWindow(r, x, y, w, h, accent.base);
 }
 
 /** The focus frame for an item with no plate of its own: a brass border on burgundy. */
@@ -150,7 +142,7 @@ export function drawButton(r: Renderer, it: MenuItem, text: string, o: ButtonOpt
   else if (o.focused) drawSelectBar(r, it.x, it.y, it.w, it.h, o.t);
   // Cream and brass faces are too light for cream text: ink, with no shadow under it.
   const ink = plated && (tone === 'hit' || tone === 'split');
-  const given = o.color === undefined ? undefined : (SCAFFOLD_TEXT[o.color] ?? o.color);
+  const given = o.color;
   const color = given ?? (ink ? INK : ITEM);
   const ty = textY(it.y, it.h) + (o.pressed ? 1 : 0);
   if (o.value === undefined) {
@@ -224,11 +216,6 @@ export function rampBands(a: ColorRamp): readonly string[] {
 export const BANDS_BRASS: readonly string[] = rampBands(BRASS);
 export const BANDS_CREAM: readonly string[] = rampBands(CREAM);
 export const BANDS_ALERT: readonly string[] = rampBands(ALERT);
-const BANDS_BURGUNDY: readonly string[] = [CREAM.light, BURGUNDY.hot, BURGUNDY.hot, BURGUNDY.light];
-// The scaffold's names, kept because its scenes import them.
-export const BANDS_GOLD = BANDS_BRASS;
-export const BANDS_CYAN = BANDS_CREAM;
-export const BANDS_PINK = BANDS_BURGUNDY;
 
 /** `str` scaled up with banded colors and a 1 px outline, cached. 1 px larger than the text all round. */
 export function bigTextCanvas(

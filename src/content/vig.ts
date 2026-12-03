@@ -10,6 +10,11 @@ export const VIG_LINE_WIDTH = 29;
 /** Most rows a line may wrap to. */
 export const VIG_MAX_ROWS = 4;
 
+/** Vig praises every this-many credit answers in a row. */
+export const PRAISE_EVERY = 5;
+/** How often Vig consoles a right play that lost. */
+export const CONSOLE_CHANCE = 0.3;
+
 /** Lesson openers by lesson kind; the counting units have their own. */
 export type OpenKind = 'open' | 'peek' | 'test' | 'review' | 'floor' | 'tags' | 'running' | 'true';
 

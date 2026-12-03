@@ -326,11 +326,15 @@ describe('the time limit', () => {
     expect(sfx()).toEqual(['correct']);
   });
 
-  it('does not tick when the whole limit is a second or less', () => {
+  it('a limit of a second or less ticks half-way through', () => {
     const { g, sfx } = setup();
     openPrompt(g.world, { kind: 'tag', card: card(3), limit: 1 });
-    run(g, 1.1);
-    expect(sfx()).toEqual(['wrong']);
+    run(g, 0.5 - 3 * DT);
+    expect(sfx()).toEqual([]);
+    run(g, 6 * DT);
+    expect(sfx()).toEqual(['tick']);
+    run(g, 0.6);
+    expect(sfx()).toEqual(['tick', 'wrong']);
   });
 });
 

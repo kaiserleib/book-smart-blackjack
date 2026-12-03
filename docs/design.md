@@ -150,14 +150,14 @@ In `src/content/timing.ts`, seconds:
 
 | Step | Time |
 |---|---|
-| Between dealt cards | 0.18 |
+| Between dealt cards | 0.2 |
 | Card slide (drawing only) | 0.15 |
 | Feedback after a right decision | 0.25 |
 | Feedback after a wrong decision | at least 0.8, then until `next`, at most 5.0 |
-| Dealer hole reveal | 0.35 |
-| Between dealer draws | 0.35 |
-| Result shown (settle) | 0.9 |
-| Gap before the next hand | 0.3 |
+| Dealer hole reveal | 0.4 |
+| Between dealer draws | 0.4 |
+| Result shown (settle) | 1.2 |
+| Gap before the next hand | 0.5 |
 | Prompt feedback, right / wrong | 0.6 / 1.6 |
 | Run over to results overlay | 1.2 (victory), 2.4 (walked out) |
 
@@ -216,7 +216,7 @@ Hi-Lo: 2–6 are +1, 7–9 are 0, tens and aces are −1. The table keeps `world
 
 **Unit 11, true count.** As unit 10, but the shoe starts with 52 to 156 cards (random, whole number) already burned into the discard tray and Vig announces the running count they left. Checks ask "TRUE COUNT?": `trunc(running / decksLeft)` where `decksLeft = max(0.5, round(cardsLeft / 26) / 2)` (the nearest half deck). Open: running count and decks left are both shown. Peek and test: neither is shown; the discard tray's height, with a mark per deck, is the only guide (peek: `book` shows both).
 
-**Unit 12, the Floor.** Endless fair-shoe play, book locked. A check every 3 to 5 rounds, alternating running and true. No strikes. It tracks the current and best run of consecutive right answers (`world.lesson.streak`, saved as `floorBest`). The player leaves through the pause menu's CASH OUT, which ends the run with `victory: true`.
+**Unit 12, the Floor.** Endless fair-shoe play, book locked. A check every 3 to 5 rounds, alternating running and true. No strikes. It tracks the current and best run of consecutive right answers (`world.lesson.streak`, saved as `floorBest`). The player leaves through the pause menu's CASH OUT, which ends the run with `victory: true`. Cashing out before anything has been answered is a plain quit: no results, no XP, no streak.
 
 ## What is on the table
 
@@ -241,9 +241,9 @@ Shows at most six rows. If the lesson's unit has six rows or fewer, those rows; 
 
 | Moment | What happens |
 |---|---|
-| Right decision | green tick by the hand, `sfx correct`, XP popup |
-| Wrong decision | `sfx wrong` and `sfx caw`, shake 3 px / 0.25 s, red WRONG PLAY stamp over the hand, the button that was right pulses, the book panel opens on the cell for the feedback time (even in a test), Vig scolds |
-| Right play, hand lost | Vig's consolation line (30% of the time) |
+| Right decision | green tick by the hand, `sfx correct`, XP popup just above the hand |
+| Wrong decision | `sfx wrong` and `sfx caw`, shake 3 px / 0.25 s, red WRONG PLAY stamp over the hand (solid for 0.6 s, then a 30% ghost so the cards read under it), the button that was right pulses, the book panel opens on the cell for the feedback time (even in a test), Vig scolds |
+| Right play, hand lost | Vig's consolation line (30% of the time; never on the lesson's last round) |
 | Wrong play, hand won | Vig's "still wrong" line (always); the stamp stays through the settle |
 | Strike | a strike pip fills, `sfx strike` |
 | Third strike | lights drop to a spotlight on the player's cards, Vig points, `sfx walked_out` |
@@ -334,6 +334,8 @@ Lounge jazz on a chip: walking triangle bass, brushed noise, pulse-wave piano an
 
 - `bookBot()`: always the book's play, always the right count.
 - `learnerBot(skill)`: a simulated student. For each item it holds a probability of knowing it, starting at `skill.prior`, raised by each exposure and decayed by days away. It peeks when unsure in peek lessons. Skills: `novice`, `typical`, `expert`.
+- `pacedBot(ticks)`: the book at a human pace (90 ticks = 1.5 s per answer, no wait skipped), for measuring lesson length.
+- `tests/sim/course.ts` plays a student through days of lessons with the real save rules; `npm run test:sim` checks the targets below (`tests/sim/balance.test.ts`).
 - `idleBot()`: never chooses. The run must not crash; wrong-decision feedback times out by itself, and an idle player simply never finishes.
 
 Targets the integration ticket checks, over 10 seeds each:

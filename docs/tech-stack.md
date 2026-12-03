@@ -24,6 +24,7 @@ Unlike `design.md` and `art-direction.md`, this document describes what **alread
 npm run dev        # vite --host (reachable from phones on the LAN)
 npm run build      # tsc --noEmit && vite build
 npm run test       # vitest run
+npm run test:sim   # the headless sim suite, including the balance targets (SIM=1 vitest run tests/sim)
 npm run lint       # eslint + prettier --check
 npm run format     # prettier --write
 npm run e2e        # playwright smoke (starts its own dev server; E2E_PORT overrides the port)
@@ -67,6 +68,7 @@ src/
     module.ts             CONTRACT: GameModule
     modules.ts            the ordered module list (SIM_MODULES, MODULES)
     game.ts               createGame / createHeadlessGame: wires modules, owns the tick
+    hint.ts               what the book would press right now (dev hook, bots, autopilot)
     cards/ srs/           pure logic: the rules engine and the scheduler
     table/ lesson/ count/ the simulation: the round, the director, prompts
     tableview/ bookview/ controls/ vig/ juice/ hud/   presentation
@@ -124,7 +126,7 @@ Every feature is a `GameModule` exported from its folder's `index.ts`: an option
 | `game/cards` | pure rules engine: shoe, legal actions, dealer rule, settling | functions only |
 | `game/srs` | pure scheduler: grading a memory, pools, drawing a cell, cell → ranks | functions only |
 | `game/table` | `world.table` and the round's state machine | `newShoe(w, burn)`, `requestDeal(w, plan)`, `abandonRound(w)`, `DealPlan`, `FAIR_DEAL` |
-| `game/lesson` | the director: `world.lesson`, `world.memory`, `world.run`, `world.phase` | `startRun(w, startCounted)`, `cashOut(w)`, `summarize(w, completed)` |
+| `game/lesson` | the director: `world.lesson`, `world.memory`, `world.run`, `world.phase` | `startRun(w, startCounted)`, `cashOut(w)` (false, and nothing happens, before the first answer), `summarize(w, completed)` |
 | `game/count` | `world.prompt` | `openPrompt(w, req)` |
 | `game/tableview` | drawing the table and cards | — |
 | `game/bookview` | the in-run book panel | — |
@@ -138,7 +140,7 @@ How a round flows between them: the director calls `requestDeal` → the table e
 ### `GameEvents` (`engine/events.ts`)
 Modules talk through `world.events`. Dispatch is **synchronous**. Read the file: every event has a comment. Run flow: `runStarted`, `scoreChanged`, `lifeLost`, `runOver`. Table: `shuffled`, `handStarted`, `cardDealt`, `holeRevealed`, `insuranceOffered`, `decisionGraded`, `handSplit`, `handSettled`, `roundOver`. Lesson: `itemGraded`, `bookToggled`, `lessonProgress`, `vigSays`, `walkedOut`. Prompts: `promptOpened`, `promptAnswered`, `promptClosed`. Presentation: `songRequested`, `sfx`, `shake`, `hitstop`, `haptic`, `toast`, `pauseRequested`.
 
-`tests/ids.test.ts` audits ids across the source and `tests/sim/harness.ts` lists every event (`EVENT_TYPES`): add new events to both. While the game is being built, the audit's `BUILDING` flag lets an event or a sound exist before anything uses it; the integration ticket turns it off.
+`tests/ids.test.ts` audits ids across the source and `tests/sim/harness.ts` lists every event (`EVENT_TYPES`): add new events to both. The audit's `BUILDING` flag is off: every event must be emitted and heard and every sound played, except the ones its two exact lists name (`hitstop` is emitted by nobody; `insuranceOffered` and `promptOpened` are heard by nobody).
 
 ### `Renderer` (`gfx/renderer.ts`)
 `sprite(id, x, y, opts?)`, `rect`, `text(str, x, y, { color, align, shadow, font })`, `circle`, plus `offsetY`, `shakeX/Y`, `width`, `height` and the raw `ctx`. Sprite positions are centers, rounded to whole pixels at draw time. A missing sprite id draws nothing.
@@ -189,17 +191,21 @@ On `window` in dev builds (`src/main.ts`). **This is a contract**: `e2e/helpers.
 | `__scene.flow` | The scene router (`flow.launch({ lessonId, seed, startT })`, `flow.title()`, `flow.course()`…) |
 | `__game.world` | The running `World`, also under a pause or results overlay; `null` in menus |
 | `__game.pause()` | `{ cssX, cssY }`: centre of the HUD pause button |
+| `__game.press(choice)` | Queues a `Choice` (`'hit'`, `'stand'`, `'noInsure'`, `'opt2'`, `'next'`…) on the lesson in progress for the next tick, exactly as a tap on that button would. Ignored in menus, under an overlay and once the lesson is over |
+| `__game.hint()` | The right `Choice` at this moment (`hintChoice` in `src/game/hint.ts`): the book's action, `'noInsure'`, the right `optN`, `'next'` when a wait can be skipped, or `null` when no press would do anything |
 | `__perf()` | With `?perf` or `?debug`: the last one-second window (`fps`, `tps`, `sim`, `render`, `frame` ms and maxima), `entities`, `particles`, and `run` (totals since `__perf.reset()`) |
 
-**Bot contract** (`tests/sim/bots.ts`, also loaded in the browser by `tools/autopilot.mjs` via `import('/tests/sim/bots.ts')`, so it must not import Node or Vitest): `Bot { name, god, start(w), decide(w) }`, `idleBot()`, `bookBot()`, `godBot()`, `SKILLS { novice, typical, expert }`. A bot writes `world.input.choice` in `decide` and draws randomness only from its own rng. In the browser, anything that wants a bot on the controls writes `world.input.choice` just before the tick (GameScene writes it from its own pending press, so a tool sets `GameScene.current`'s pending choice through `__game.press(choice)`, added by the integration ticket).
+**Bot contract** (`tests/sim/bots.ts`; it may be loaded in a browser, so it must not import Node or Vitest): `Bot { name, god, start(w), decide(w) }`, `idleBot()`, `bookBot()`, `godBot()`, `wrongBot()`, `learnerBot(skill, seed?)` (a simulated student with `exportState()` / `importState()`), `SKILLS { novice, typical, expert }`. A bot writes `world.input.choice` in `decide` and draws randomness only from its own rng. The right answer comes from `src/game/hint.ts` (`rightChoice`, `canSkip`, `hintChoice`), the same function behind `__game.hint()`. In the browser GameScene writes `world.input.choice` from its own pending press, so a tool plays through the hooks: `tools/autopilot.mjs` (`installBot`) presses `__game.hint()` with `__game.press()` once a frame, with a human-looking pause before each answer.
 
 ## Testing
 
 - Pure logic gets Vitest unit tests beside the source.
 - `createHeadlessGame()` (`src/game/game.ts`) builds a DOM-free game: write `game.world.input.choice`, call `game.step(1/60)`, assert on state and events. `createWorld({ lessonId, memory, today })` plus a module's own functions is enough for most unit tests.
-- `tests/sim/harness.ts`: `runSim(seed, bot, seconds, { lessonId, memory, today, startT })` plays a lesson and returns the event log, a determinism hash, the outcome, stats and the memory coming out; `createSimWorld(seed, opts)` builds the world as GameScene does. Balance and playthrough tests build on these.
+- `tests/sim/harness.ts`: `runSim(seed, bot, seconds, { lessonId, spec, memory, today, startT, onTick })` plays a lesson and returns the world, the event log, a determinism hash, the outcome, stats and the memory coming out; `createSimWorld(seed, opts)` builds the world as GameScene does.
+- `tests/sim/playthrough.test.ts` plays every lesson id to its end by the book; `tests/sim/course.ts` (`simulateCourse`, `playLesson`, `chooseLesson`) plays a simulated student through days of lessons with the real `recordLesson` and unlock rules, and `tests/sim/course.test.ts` covers it. Both run in `npm run test`.
+- `tests/sim/balance.test.ts` holds the design's balance targets over 10 seeds. It is skipped unless `SIM` is set: `npm run test:sim` runs it (about 4 s); `BALANCE_TABLE=<file> npm run test:sim` also writes the balance table as markdown.
 - `tests/ids.test.ts` audits event, sfx, song and sprite ids across the source.
-- `e2e/smoke.spec.ts`: boots, reaches the title, starts a run by touch, pauses and resumes, reaches results, with no console errors.
+- `e2e/smoke.spec.ts`: boots, reaches the title, starts a run by touch, pauses and resumes, reaches results, plays a test through `__game.hint()` / `__game.press()`, with no console errors.
 
 ## Tools
 

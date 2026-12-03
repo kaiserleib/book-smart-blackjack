@@ -33,6 +33,7 @@ This machine has no Node on the default PATH. Prefix commands with `export PATH=
 npm run dev        # vite --host (reachable from phones on the LAN)
 npm run build      # tsc --noEmit && vite build
 npm run test       # vitest run
+npm run test:sim   # headless sim suite with the balance targets
 npm run lint       # eslint + prettier --check
 npm run format     # prettier --write
 npm run e2e        # playwright smoke

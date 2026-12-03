@@ -54,6 +54,13 @@ describe('parseFlags', () => {
     });
   });
 
+  it('accepts each debug save, in dev builds only', () => {
+    for (const id of ['fresh', 'mid', 'all'] as const) {
+      expect(parseFlags(`?save=${id}`, true).save).toBe(id);
+      expect(parseFlags(`?save=${id}`, false).save).toBeNull();
+    }
+  });
+
   it('rejects malformed numbers and unknown save presets', () => {
     const f = parseFlags('?t=soon&h=&save=everything', true);
     expect([f.t, f.h, f.save]).toEqual([null, null, null]);

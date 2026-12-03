@@ -2,7 +2,12 @@
 // asks, takes `opt0`..`opt4` from `world.input.choice`, grades it, holds the feedback on
 // screen, closes it, and tells everyone through events. Draws nothing.
 import { hiLo, trueCount } from '../../content/rules';
-import { TIMING } from '../../content/timing';
+import {
+  PROMPT_SKIP_MIN,
+  PROMPT_TICK_AT,
+  PROMPT_TICK_MIN_FRAC,
+  TIMING,
+} from '../../content/timing';
 import type { Card, Choice, PromptKind } from '../../sim/types';
 import type { System, World } from '../../sim/world';
 import type { GameModule } from '../module';
@@ -17,10 +22,8 @@ export interface PromptRequest {
 
 /** Buttons on a count check. */
 export const CHECK_OPTIONS = 5;
-/** `next` can't close a wrong prompt's feedback before this, so the right answer is seen. */
-export const PROMPT_SKIP_MIN = 0.5;
-/** The warning tick sounds this long before a time limit runs out. */
-export const PROMPT_TICK_AT = 1;
+// The numbers live in `src/content/timing.ts`; re-exported for the tests that read them here.
+export { PROMPT_SKIP_MIN, PROMPT_TICK_AT };
 
 /** `chosen` while waiting, and after a timeout. */
 const WAITING = -1;
@@ -104,8 +107,8 @@ function update(w: World, dt: number): void {
         answer(w, TIMED_OUT);
         return;
       }
-      const tickAt = p.limit - PROMPT_TICK_AT;
-      // A crossing, so it sounds once; a limit of a second or less never crosses.
+      const tickAt = Math.max(p.limit - PROMPT_TICK_AT, p.limit * PROMPT_TICK_MIN_FRAC);
+      // A crossing, so it sounds once.
       if (before < tickAt && p.t >= tickAt) w.events.emit('sfx', { id: 'tick' });
     }
     return;

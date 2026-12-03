@@ -3,7 +3,7 @@
 import type { GameEvents } from '../../src/engine/events';
 import { createHeadlessGame, type Game } from '../../src/game/game';
 import { startRun } from '../../src/game/lesson';
-import type { Memory } from '../../src/sim/types';
+import type { LessonSpec, Memory } from '../../src/sim/types';
 import type { World, WorldOptions } from '../../src/sim/world';
 import type { Bot } from './bots';
 
@@ -73,9 +73,17 @@ export interface RunStats {
   decisions: number;
   right: number;
   rounds: number;
+  /** Count checks asked, and answered right. */
+  checks: number;
+  checksRight: number;
+  /** Stacked deals, and how many of them started on the cell they were stacked for. */
+  stacked: number;
+  stackedHit: number;
 }
 
 export interface SimRun {
+  /** The world as the run left it (for `summarize`, the lesson's misses, the table). */
+  world: World;
   /** Readable log (noisy events left out). */
   events: LoggedEvent[];
   /** FNV-1a over every event plus the final world state: equal for equal seed and bot. */
@@ -91,6 +99,8 @@ export interface SimOptions {
   startT?: number;
   /** Lesson id; default the first lesson. */
   lessonId?: string;
+  /** Overrides the course table's spec (Daily Review: `reviewSpec(...)`). */
+  spec?: LessonSpec;
   /** The player's memory going in; default a new player's. */
   memory?: Memory;
   today?: number;
@@ -111,7 +121,7 @@ export function createSimWorld(seed: string, opts: SimOptions = {}): World {
 }
 
 function worldOptions(seed: string, o: SimOptions): WorldOptions {
-  return { seed, lessonId: o.lessonId, memory: o.memory, today: o.today };
+  return { seed, lessonId: o.lessonId, spec: o.spec, memory: o.memory, today: o.today };
 }
 
 const FNV_OFFSET = 0x811c9dc5;
@@ -141,6 +151,10 @@ export function runSim(seed: string, bot: Bot, seconds: number, opts: SimOptions
     decisions: 0,
     right: 0,
     rounds: 0,
+    checks: 0,
+    checksRight: 0,
+    stacked: 0,
+    stackedHit: 0,
   };
   let hash = FNV_OFFSET;
   let over: boolean | null = null;
@@ -152,6 +166,17 @@ export function runSim(seed: string, bot: Bot, seconds: number, opts: SimOptions
     });
   }
   w.events.on('lifeLost', () => stats.livesLost++);
+  // A stacked deal "hits" when the round's first graded decision is on the cell it was
+  // stacked for (a natural, or a dealer blackjack on the insurance item, has no decision).
+  let stackedFor = -1;
+  w.events.on('handStarted', (e) => {
+    stackedFor = e.item;
+    if (e.item >= 0) stats.stacked++;
+  });
+  w.events.on('decisionGraded', (e) => {
+    if (stackedFor >= 0 && e.item === stackedFor) stats.stackedHit++;
+    stackedFor = -1;
+  });
   w.events.on('runOver', (e) => {
     over = e.victory;
   });
@@ -172,11 +197,14 @@ export function runSim(seed: string, bot: Bot, seconds: number, opts: SimOptions
   stats.decisions = w.lesson.decisions;
   stats.right = w.lesson.right;
   stats.rounds = w.table.rounds;
+  stats.checks = w.lesson.checks;
+  stats.checksRight = w.lesson.checksRight;
   hash = fnv(
     hash,
     `${w.tick}|${w.run.score}|${w.run.lives}|${w.lesson.counted}|${w.table.shoePos}|${w.table.runningCount}`,
   );
   return {
+    world: w,
     events,
     hash: hash.toString(16).padStart(8, '0'),
     memory: w.memory,

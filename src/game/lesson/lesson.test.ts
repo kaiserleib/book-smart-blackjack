@@ -592,8 +592,7 @@ describe('unit 9: the tags', () => {
     expect(limits).toHaveLength(40);
     expect(limits[0]).toBe(TAG_LIMITS.lessonFirst);
     for (let i = 1; i < limits.length; i++) expect(limits[i]).toBeLessThan(limits[i - 1]!);
-    expect(limits.at(-1)).toBeGreaterThanOrEqual(TAG_LIMITS.lessonLast);
-    expect(limits.at(-1)).toBeLessThan(TAG_LIMITS.lessonLast + 0.1);
+    expect(limits.at(-1)).toBeCloseTo(TAG_LIMITS.lessonLast, 9);
     expect(cards.size).toBeGreaterThan(20);
     expect(of(run, 'promptOpened').every((e) => e.kind === 'tag')).toBe(true);
     expect(run.w.lesson.counted).toBe(40);
@@ -816,6 +815,46 @@ describe('units 10 to 12: counting', () => {
     expect(sfx(run)).toContain('lesson_done');
     cashOut(w);
     expect(of(run, 'runOver')).toHaveLength(1);
+  });
+});
+
+describe('integration fixes', () => {
+  it('never consoles on the last round of a lesson', () => {
+    // One-hand lessons that end on a right play that lost: Vig stays quiet under the results.
+    let lostLast = 0;
+    for (let i = 0; i < 60; i++) {
+      const run = setup({ lessonId: 'u1-peek', seed: `last${i}` }, 19);
+      play(run);
+      const last = of(run, 'roundOver').at(-1)!;
+      if (last.net < 0 && last.wrong === 0) lostLast++;
+      expect(moods(run)).not.toContain('console');
+    }
+    expect(lostLast).toBeGreaterThan(10);
+  });
+
+  it('shuffles a fresh shoe rather than deal a fair hand when the unit has used up its cards', () => {
+    // Unit 7 is two rows of pairs: 4s and 9s. Forty hands of them empty a shoe of both.
+    const run = setup({ lessonId: 'u7-test', seed: 'dry' });
+    run.w.lesson.spec = { ...run.w.lesson.spec, target: 40 };
+    play(run);
+    const starts = of(run, 'handStarted');
+    expect(starts.length).toBeGreaterThanOrEqual(40);
+    for (const e of starts) expect(e.item).toBeGreaterThanOrEqual(0);
+    // Long before the cut card: these shuffles are the director's, and Vig calls each one.
+    const shuffles = of(run, 'shuffled');
+    expect(shuffles.length).toBeGreaterThan(1);
+    expect(moods(run).filter((m) => m === 'shuffle')).toHaveLength(shuffles.length - 1);
+  });
+
+  it('cashOut does nothing before the first answer', () => {
+    const run = setup({ lessonId: 'floor' });
+    expect(cashOut(run.w)).toBe(false);
+    expect(run.w.phase).toBe('play');
+    expect(of(run, 'runOver')).toHaveLength(0);
+    play(run, { until: afterDecisions(1) });
+    expect(cashOut(run.w)).toBe(true);
+    expect(of(run, 'runOver')).toEqual([{ victory: true }]);
+    expect(cashOut(run.w)).toBe(false);
   });
 });
 
