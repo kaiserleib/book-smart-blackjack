@@ -1,5 +1,5 @@
 # T02 — SRS: the scheduler
-Status: todo
+Status: done
 Wave: 1 · Depends on: T00 · Blocks: T18, T19, T21
 
 ## Goal
@@ -32,9 +32,9 @@ Everything else is read-only. This ticket's file (`tickets/T02-srs.md`) is yours
 Vitest beside the source: every transition in the strength table, including "right but not due: no change", "peeked right at 0 → 1", "wrong at 5 → 1". `drawItem` statistics over 20,000 draws match the weights within 10% for a hand-built memory. `ranksForItem` for every one of the 281 items, 50 times each: `cellOf([p1, p2], up, true)` from `content/book.ts` equals the item (insurance excepted), and it never asks for a rank with none left when given a depleted `left`. `reviewSpec` clamps. `Requeue` returns items at the right hand and not before.
 
 ## Acceptance criteria
-- [ ] Every rule in "Spaced repetition" has a named test
-- [ ] `ranksForItem` round-trips through `cellOf` for all 280 cells
-- [ ] build, test, lint pass; committed
+- [x] Every rule in "Spaced repetition" has a named test
+- [x] `ranksForItem` round-trips through `cellOf` for all 280 cells
+- [x] build, test, lint pass; committed
 
 ## Out of scope
 Calling these during a lesson, strikes, XP: T18. The save format: T07.
@@ -46,7 +46,27 @@ Reads `sim/types.ts`, `sim/world.ts`. No changes planned.
 Dev server `5102` (`npm run dev -- --port 5102`), always with `?mute` on the URL. E2E: `E2E_PORT=5152 npm run e2e`.
 
 ## Contract changes
-*(Filled in by the implementer.)* Every change made to a contract file or outside **Owns**, or "None".
+None. Only `src/game/srs/index.ts` (the stub, replaced) and `src/game/srs/index.test.ts` (new) changed.
 
 ## Notes
-*(Filled in by the implementer.)* The API later tickets will use (exports, layers, events), decisions made where the brief was open, what was not verified, and follow-ups.
+**API** (all from `src/game/srs/index.ts`, signatures exactly as in Requirements): `applyGrade`, `isDue`, `countDue`, `lessonPool`, `reviewPool`, `reviewSpec`, `drawItem`, `Requeue`, `ranksForItem`, `masteredCount`, `strengthHistogram`. No module, no layers, no events: functions only. `Requeue` also has `size`, `has(item)` and `clear()` beyond what the brief asked for.
+
+**Decisions where the brief was open**
+- *Mastered, due, right with credit*: strength stays 5 and the due day moves to today + 21. The design's table does not say; without this a mastered cell would stay "due" forever and crowd the review.
+- *Strength 1 → 2 has no due check* ("closed-book right while at 1"). A cell at 1 is always due today in practice, so this only matters for a hand-edited save.
+- *`reviewPool` holds cells only*, never the insurance item (the design says "every cell of earlier units"). Rows are de-duplicated, so units 9 and later (which list all rows) return each cell once. The result is in ascending cell order.
+- *`reviewSpec`*: `rows` are ascending. `target` counts due items in `lessonPool(spec)`, which includes the insurance item once `u4-open` is finished. It returns a new object; `LESSONS.review` is not touched. Unit 12 has no `-open` lesson, which changes nothing, since unit 8 already opens every row.
+- *`lessonPool` for the review is every cell of its rows, including strength 0.* The design says Daily Review's pool is cells with strength ≥ 1, but the brief defines `lessonPool(spec)` without a memory and says not to special-case the review. A row whose open lesson was finished can still hold never-dealt cells (an open lesson is 20 hands over 40 to 60 cells), and those draw at weight 8, above due cells at 6. **T18 should decide**: either accept it (the review then also introduces leftovers) or filter with `pool.filter((i) => m.strength[i] >= 1)` before drawing. It is a one-line filter on the caller's side.
+- *`drawItem`* spends exactly one `rng.next()` per call and allocates nothing (weights are computed twice instead of stored). It does not check `isDue`-style strength for the "due" weight beyond the table: strength ≥ 2 and `due <= today`.
+- *`Requeue.take`* returns one item per call, the longest-queued one whose hand has come ("oldest" = added first, not earliest slot). Re-adding a queued item keeps its first slot. The director should `clear()` it (or make a new one) per lesson.
+- *`ranksForItem`*: for hard rows the total is picked evenly among totals that the shoe can still make, then the split evenly among splits that fit. Which of the two cards is `p1` is a coin flip. A ten-value card picks evenly among the ten-value *ranks* that have cards left (not weighted by how many). Rank numbering is 1 ace, 2 to 10, 11 jack, 12 queen, 13 king, as in `rankValue`. It returns a new object per call (once per hand). It spends a varying number of rng values, so give it `world.rng` or a fork and don't rely on the count.
+- *`ranksForItem` returning null*: the caller needs a fallback (draw again, or deal fair). With a six-deck shoe it only happens near the end of a badly depleted shoe.
+- `masteredCount` and `strengthHistogram` count the 280 cells, not the insurance item, to match the Book screen's "out of 280".
+
+**One thing worth knowing about `cellOf`**: `rowOf` clamps a two-card 21 (ace plus ten) into the `S20` row. That is harmless at the table, where a blackjack never reaches a decision, but a test or bot that brute-forces hands through `cellOf` has to skip blackjacks (the depleted-shoe test here does).
+
+**Verified**: `npm run build`, `npm run test` (39 files, 343 tests; 46 are this ticket's) and `npm run lint` pass. **Not verified**: nothing was looked at in a browser and `npm run e2e` was not run; this ticket is pure logic that nothing calls yet, so neither would exercise it. The dev server was never started.
+
+**Follow-ups**
+- T18: the review-pool question above; the null fallback for `ranksForItem`; the 25% review-pool mix (`SRS.reviewChance`) and the silent-help window are the director's to apply, this module only takes the `help` flag and whichever pool it is handed.
+- T19/T20: `countDue(m, lessonPool(reviewSpec(...)), today)` is the due badge; `reviewSpec(...).target` is the review's length.
