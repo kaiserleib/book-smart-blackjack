@@ -104,9 +104,8 @@ Record what was actually built and run, and on what, in this file as you go: "bu
 Fill in per game. Mark what was checked on a real device, what only in an emulator, and what not at all.
 
 - ☐ No scroll/zoom/selection (`touch-action:none` on the canvas; `overscroll-behavior:none` and `user-select:none` on the body).
-- ☐ Stick near the edges: the base is clamped 16 CSS px in (`STICK_EDGE_INSET_CSS`), clear of Android's back-swipe zone.
 - ☐ Auto-pause on app switch; no catch-up burst on return.
-- ☐ Notch / Dynamic Island / home indicator: HUD and stick clear of them.
+- ☐ Notch / Dynamic Island / home indicator: HUD clear of them.
 - ☐ Audio unlocks on the first tap (iOS silent switch: Web Audio follows the ringer).
 - ☐ Save survives an app kill.
 - ☐ 10-minute battery/thermal session (`?debug` FPS after 10 min).

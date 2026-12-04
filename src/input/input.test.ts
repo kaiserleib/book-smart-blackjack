@@ -1,9 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { Intent } from '../sim/types';
 import { createWorld } from '../sim/world';
 import { InputManager, type UiEvent } from './input';
 import { cssLengthToLogical, type PointerMapper } from './pointer';
-import { DEFAULT_INPUT_SETTINGS, setInputSettingsProvider } from './settings';
 
 // 2 CSS px per logical px, with a 20 px top HUD band.
 const OFFSET = 20;
@@ -22,8 +21,6 @@ function make(): { im: InputManager; intent: Intent } {
   im.setMapper(mapper);
   return { im, intent: { x: 0, y: 0, targetX: null, targetY: null, action: false, choice: null } };
 }
-
-afterEach(() => setInputSettingsProvider(() => DEFAULT_INPUT_SETTINGS));
 
 describe('InputManager modes', () => {
   it('keys give a direction with no target', () => {
@@ -92,44 +89,25 @@ describe('InputManager modes', () => {
     });
   });
 
-  it('touch spawns the stick in playfield coords and captures the pointer', () => {
+  it('a touch captures the pointer and steers nothing', () => {
     const { im, intent } = make();
+    im.handleKey('ArrowLeft', true, false);
     expect(im.handlePointer('down', 7, 'touch', 200, 400)).toBe(true);
     expect(im.mode).toBe('touch');
-    expect(im.stick).toMatchObject({ active: true, baseX: 100, baseY: 200 - OFFSET });
-    // Radius 40 CSS = 20 logical; move 20 logical right -> full deflection.
-    im.handlePointer('move', 7, 'touch', 240, 400);
+    expect(im.handlePointer('move', 7, 'touch', 240, 400)).toBe(false);
     im.writeIntent(intent);
-    expect(intent.x).toBeCloseTo(1);
-    expect(intent.targetX).toBeNull();
-    im.handlePointer('up', 7, 'touch', 240, 400);
-    im.writeIntent(intent);
-    expect(im.stick.active).toBe(false);
-    expect(intent.x).toBe(0);
+    expect(intent).toMatchObject({ x: 0, y: 0, targetX: null, targetY: null });
+    expect(im.handlePointer('up', 7, 'touch', 240, 400)).toBe(false);
   });
 
-  it('keeps the stick base off the side edges so a touch there can still steer outward', () => {
-    const { im, intent } = make();
-    im.handlePointer('down', 3, 'touch', 2, 400);
-    // 16 CSS px = 8 logical.
-    expect(im.stick.baseX).toBe(8);
-    im.handlePointer('move', 3, 'touch', 0, 400);
-    im.writeIntent(intent);
-    expect(intent.x).toBeLessThan(-0.15);
-    im.handlePointer('up', 3, 'touch', 0, 400);
-    im.handlePointer('down', 4, 'touch', 479, 400);
-    expect(im.stick.baseX).toBe(240 - 8);
-  });
-
-  it('secondary touches do not move the stick but still reach the UI', () => {
+  it('every touch reaches the UI', () => {
     const { im } = make();
     const seen: number[] = [];
     im.onPointer = (e) => seen.push(e.id);
     im.handlePointer('down', 1, 'touch', 100, 100);
-    expect(im.handlePointer('down', 2, 'touch', 300, 300)).toBe(false);
+    im.handlePointer('down', 2, 'touch', 300, 300);
     im.handlePointer('move', 2, 'touch', 400, 400);
     im.handlePointer('up', 2, 'touch', 400, 400);
-    expect(im.stick).toMatchObject({ active: true, pointerId: 1, x: 0, y: 0 });
     expect(seen).toEqual([1, 2, 2, 2]);
   });
 
@@ -141,17 +119,7 @@ describe('InputManager modes', () => {
     expect(y).toBe(50);
   });
 
-  it('reads the stick radius scale from settings', () => {
-    const { im, intent } = make();
-    setInputSettingsProvider(() => ({ stickOpacity: 0.5, stickRadiusScale: 2 }));
-    im.handlePointer('down', 1, 'touch', 100, 0);
-    im.handlePointer('move', 1, 'touch', 140, 0);
-    im.writeIntent(intent);
-    // Radius is now 40 logical; 20 logical out is (20-3)/(40-3).
-    expect(intent.x).toBeCloseTo(17 / 37);
-  });
-
-  it('clear() drops keys, stick and hover', () => {
+  it('clear() drops keys, hover and a queued action', () => {
     const { im, intent } = make();
     im.handleKey('KeyW', true, false);
     im.clear();
@@ -159,7 +127,7 @@ describe('InputManager modes', () => {
     expect(intent.y).toBe(0);
     im.handlePointer('down', 1, 'touch', 0, 0);
     im.clear();
-    expect(im.stick.active).toBe(false);
+    expect(im.consumeAction()).toBe(false);
   });
 });
 
@@ -203,33 +171,16 @@ describe('InputManager UI keys', () => {
 });
 
 describe('InputManager action edge', () => {
-  it('fires once for a click, a confirm key and a quick tap', () => {
+  it('fires once for a click, a confirm key and a touch', () => {
     const { im } = make();
     im.handlePointer('down', 1, 'mouse', 100, 100);
     expect(im.consumeAction()).toBe(true);
     expect(im.consumeAction()).toBe(false);
     im.handleKey('Space', true, false);
     expect(im.consumeAction()).toBe(true);
-    let t = 0;
-    im.now = () => t;
     im.handlePointer('down', 5, 'touch', 100, 100);
-    t = 120;
     im.handlePointer('up', 5, 'touch', 101, 100);
     expect(im.consumeAction()).toBe(true);
-  });
-
-  it('a drag or a long press is not a tap', () => {
-    const { im } = make();
-    let t = 0;
-    im.now = () => t;
-    im.handlePointer('down', 5, 'touch', 100, 100);
-    im.handlePointer('move', 5, 'touch', 160, 100);
-    t = 100;
-    im.handlePointer('up', 5, 'touch', 160, 100);
-    expect(im.consumeAction()).toBe(false);
-    im.handlePointer('down', 6, 'touch', 100, 100);
-    t = 600;
-    im.handlePointer('up', 6, 'touch', 100, 100);
     expect(im.consumeAction()).toBe(false);
   });
 
@@ -246,10 +197,10 @@ describe('InputManager action edge', () => {
     expect(im.consumeAction()).toBe(false);
   });
 
-  it('releaseStick cancels the action the same press queued', () => {
+  it('cancelAction cancels the action the same press queued', () => {
     const { im } = make();
     im.handlePointer('down', 1, 'mouse', 100, 100);
-    im.releaseStick();
+    im.cancelAction();
     expect(im.consumeAction()).toBe(false);
   });
 });

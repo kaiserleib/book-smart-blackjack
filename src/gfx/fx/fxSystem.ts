@@ -12,7 +12,7 @@ import { Shake } from './shake';
 import { Toasts } from './toasts';
 
 export const FX_Z = 70;
-/** Above the playfield and the stick, below the HUD (100): toasts never shake. */
+/** Above the playfield, below the HUD (100): toasts never shake. */
 export const FX_OVERLAY_Z = 95;
 
 let hapticsEnabled = true;

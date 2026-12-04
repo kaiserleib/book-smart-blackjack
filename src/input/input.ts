@@ -2,25 +2,10 @@ import type { Point } from '../engine/display';
 import type { NoPayload } from '../engine/events';
 import { clamp } from '../engine/math';
 import type { ScenePointer } from '../engine/scene';
-import type { Renderer } from '../gfx/renderer';
 import { WORLD_H, WORLD_W, type Intent } from '../sim/types';
-import type { DrawLayer, System, World } from '../sim/world';
+import type { System, World } from '../sim/world';
 import { arrowNav, keyAction, KeyState } from './keyboard';
 import type { InputSink, PointerMapper, PointerPhase } from './pointer';
-import { getInputSettings } from './settings';
-import {
-  createStick,
-  drawStick,
-  STICK_DEADZONE_CSS,
-  STICK_EDGE_INSET_CSS,
-  STICK_RADIUS_CSS,
-  stickCancel,
-  stickDown,
-  stickMove,
-  stickRelease,
-  TAP_SLOP_CSS,
-  type StickState,
-} from './stick';
 
 export type InputMode = 'keys' | 'mouse' | 'touch';
 
@@ -49,14 +34,10 @@ const IDENTITY_MAPPER: PointerMapper = {
  */
 export class InputManager implements InputSink {
   mode: InputMode = 'keys';
-  readonly stick: StickState = createStick();
   /** Every pointer, in logical buffer coords. The object is reused: copy what you keep. */
   onPointer: ((e: ScenePointer) => void) | null = null;
   /** Menu keys: pause (Esc/P), confirm (Enter/Space), nav (arrows, repeats while held). */
   onUi: ((e: UiEvent) => void) | null = null;
-  /** Milliseconds, for tap timing. Replaceable in tests. */
-  now: () => number = () => performance.now();
-
   private mapper: PointerMapper = IDENTITY_MAPPER;
   private readonly keys = new KeyState();
   private mouseOver = false;
@@ -79,15 +60,6 @@ export class InputManager implements InputSink {
 
   setMapper(mapper: PointerMapper): void {
     this.mapper = mapper;
-  }
-
-  /** Full-deflection radius in logical px (40 CSS px x the settings scale). */
-  get stickRadius(): number {
-    return this.mapper.cssLength(STICK_RADIUS_CSS * getInputSettings().stickRadiusScale);
-  }
-
-  get stickDeadzone(): number {
-    return this.mapper.cssLength(STICK_DEADZONE_CSS);
   }
 
   handlePointer(
@@ -116,29 +88,10 @@ export class InputManager implements InputSink {
         if (moved || type === 'down') this.mode = 'mouse';
         if (type === 'down') this.actionPending = true;
       }
-    } else {
-      const s = this.stick;
-      if (type === 'down') {
-        // Secondary touches only reach the UI while a stick finger is down.
-        if (!s.active) {
-          const inset = this.mapper.cssLength(STICK_EDGE_INSET_CSS);
-          stickDown(s, id, clamp(p.x, inset, WORLD_W - inset), py, this.now());
-          // Tap slop is measured from the finger, not from the inset-clamped base.
-          s.downX = p.x;
-          this.mode = 'touch';
-          capture = true;
-        }
-      } else if (s.active && id === s.pointerId) {
-        if (type === 'move') stickMove(s, p.x, py, this.stickRadius, this.stickDeadzone);
-        else if (type === 'cancel') stickCancel(s);
-        else {
-          // Count the lift position too: a fast flick may deliver no move before the up.
-          stickMove(s, p.x, py, this.stickRadius, this.stickDeadzone);
-          if (stickRelease(s, this.now(), this.mapper.cssLength(TAP_SLOP_CSS))) {
-            this.actionPending = true;
-          }
-        }
-      }
+    } else if (type === 'down') {
+      this.mode = 'touch';
+      this.actionPending = true;
+      capture = true;
     }
 
     if (this.onPointer) {
@@ -182,10 +135,9 @@ export class InputManager implements InputSink {
     return true;
   }
 
-  /** Drops held keys, the stick and mouse hover, so nothing sticks after blur or backgrounding. */
+  /** Drops held keys and mouse hover, so nothing sticks after blur or backgrounding. */
   clear(): void {
     this.keys.clear();
-    stickCancel(this.stick);
     this.mouseOver = false;
     this.pausePending = false;
     this.actionPending = false;
@@ -193,10 +145,9 @@ export class InputManager implements InputSink {
 
   /**
    * For a UI widget (pause button, menu) that claims the press which just arrived:
-   * cancels the stick and any action that press queued.
+   * cancels any action that press queued.
    */
-  releaseStick(): void {
-    stickCancel(this.stick);
+  cancelAction(): void {
     this.actionPending = false;
   }
 
@@ -216,12 +167,11 @@ export class InputManager implements InputSink {
         out.targetY = this.mouseY;
       }
     } else {
-      out.x = this.stick.x;
-      out.y = this.stick.y;
+      out.x = out.y = 0;
     }
   }
 
-  /** True once per tap/click/Space/Enter, if a tick consumes it before `endTick()`. */
+  /** True once per touch/click/Space/Enter, if a tick consumes it before `endTick()`. */
   consumeAction(): boolean {
     const a = this.actionPending;
     this.actionPending = false;
@@ -257,15 +207,6 @@ export class InputManager implements InputSink {
       this.writeIntent(w.input);
       w.input.action = this.consumeAction();
       if (this.consumePause()) w.events.emit('pauseRequested', NO_PAYLOAD);
-    },
-  };
-
-  readonly stickLayer: DrawLayer = {
-    name: 'stick',
-    z: 90,
-    draw: (_w: World, r: Renderer) => {
-      if (this.mode !== 'touch') return;
-      drawStick(r, this.stick, this.stickRadius, getInputSettings().stickOpacity);
     },
   };
 }

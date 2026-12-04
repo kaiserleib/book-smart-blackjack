@@ -76,7 +76,7 @@ src/
     fx/                   particles, popups, toasts, shake, hitstop: reacts to events only
   art/                    *.sprites.ts (sprite definitions), grid helpers
   audio/                  mixer, sfx presets, sequencer, songs/
-  input/                  keyboard and pointer plumbing (menus use it; the stick is unused here)
+  input/                  keyboard and pointer plumbing (menus and GameScene's taps use it)
   meta/                   save schema, SaveStore, the app-wide save API
   ui/                     menu model, MenuScene base, drawing helpers, logo, settings model
   scenes/                 Boot, Title, Course, Book, Stats, Game, Pause, Settings, Results, flow.ts
@@ -96,7 +96,7 @@ The contracts are `src/sim/types.ts`, `src/sim/world.ts`, `src/engine/events.ts`
 - The coordinator may land a contracts-first commit before a wave, so that every ticket in the wave codes against the same shapes.
 
 ### `Intent` (`sim/types.ts`)
-This game has one input: `world.input.choice`, a `Choice` (`hit`, `stand`, `double`, `split`, `book`, `next`, `insure`, `noInsure`, `opt0`…`opt4`) or null. `GameScene` writes it before each tick from taps (`choiceAt` in `game/controls`) and keys (`choiceForKey`); bots and tests write it directly; `game.step` clears it after the systems have run. A system that acts on a choice it is waiting for should treat any other choice as nothing. The scaffold's stick fields (`x`, `y`, `targetX`, `targetY`, `action`) are still on the type and unused: the input module is not in this game's module list.
+This game has one input: `world.input.choice`, a `Choice` (`hit`, `stand`, `double`, `split`, `book`, `next`, `insure`, `noInsure`, `opt0`…`opt4`) or null. `GameScene` writes it before each tick from taps (`choiceAt` in `game/controls`) and keys (`choiceForKey`); bots and tests write it directly; `game.step` clears it after the systems have run. A system that acts on a choice it is waiting for should treat any other choice as nothing. The scaffold's movement fields (`x`, `y`, `targetX`, `targetY`, `action`) are still on the type and unused: nothing in this game's module list writes them. The scaffold's virtual stick is removed: a touch is forwarded to the scenes as a pointer event and steers nothing.
 
 ### `World` (`sim/world.ts`)
 `tick`, `time`, `rng` (the only randomness in the sim), `events`, `input`, `phase` (`play` / `over`), `god` (strikes don't count), `run` (`seed`, `score` = XP this lesson, `lives` = strikes left, `time`), `nextId()`, `today` (the day number, injected so the sim never reads a clock), and four pieces of game state, each with one writer:

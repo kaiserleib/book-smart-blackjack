@@ -3,13 +3,6 @@ import { InputManager } from './input';
 import { bindDom, displayMapper } from './pointer';
 
 export { InputManager, type InputMode, type UiEvent } from './input';
-export {
-  DEFAULT_INPUT_SETTINGS,
-  getInputSettings,
-  setInputSettingsProvider,
-  type InputSettings,
-} from './settings';
-export type { StickState } from './stick';
 
 /** The app's single input manager. */
 export const input = new InputManager();

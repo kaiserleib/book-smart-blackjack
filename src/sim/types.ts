@@ -19,10 +19,10 @@ export const WORLD_H = 400;
 
 /** One tick of player intent. Written before any system runs (input module, bots, tests). */
 export interface Intent {
-  /** Stick/keys vector, each -1..1, length ≤ 1. Used when the target is null. */
+  /** Keys vector, each -1..1, length ≤ 1. Used when the target is null. */
   x: number;
   y: number;
-  /** Mouse mode: the playfield point to move toward; null on stick/keys. */
+  /** Mouse mode: the playfield point to move toward; null on keys/touch. */
   targetX: number | null;
   targetY: number | null;
   /** True on the tick the player taps, clicks or presses confirm. */
