@@ -65,14 +65,15 @@ const SHOTS = [
         window.__game.press(wrong.id);
       });
       // The stamp is solid for 0.6 s and a screenshot takes about that long, so the game
-      // is frozen two frames after it lands.
+      // is frozen while it is: 30 frames in, once the hit flash has cleared, the chart is
+      // up and Vig has typed most of his line.
       await page.evaluate(
         () =>
           new Promise((done) => {
             let frames = 0;
             const raf = window.requestAnimationFrame.bind(window);
             const tick = () => {
-              if (window.__game.world.table.phase === 'feedback' && ++frames > 2) {
+              if (window.__game.world.table.phase === 'feedback' && ++frames > 30) {
                 window.requestAnimationFrame = () => 0;
                 done();
               } else raf(tick);

@@ -105,6 +105,11 @@ Record what was actually built and run, and on what, in this file as you go: "bu
 - Android: `assembleDebug` builds, and `tools/release/android.sh` produces a signed `app-release.aab` (upload key `~/keystores/book-smart-blackjack-upload.jks`). It has **not** been run on an emulator or a device.
 - No real phone or tablet has run either app.
 
+**Uploaded (2026-12-03, version 1.0.0, build 1, built with Xcode 27.2):**
+- iOS: `tools/release/ios.sh` signed and uploaded build 1; it processed and is attached to version 1.0.0 in App Store Connect (listing, both screenshot sets, age rating and the Free price are in). Not submitted for review; no TestFlight testers yet; App Privacy is not answered yet (web only).
+- Android: the upload key was created on this machine that day (`~/keystores/book-smart-blackjack-upload.jks`; the earlier line's key was never on it). `app-release.aab` (versionCode 1) is on Play's internal testing track for the "blastroid testers" list. Store listing, all App content declarations, category and contact email are saved. Not sent for review; no production release.
+- Still true: no real phone or tablet has run either app.
+
 ## Device QA checklist (needs real phones)
 Fill in per game. Mark what was checked on a real device, what only in an emulator, and what not at all.
 
