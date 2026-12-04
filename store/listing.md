@@ -1,13 +1,13 @@
 # Store listing: Book Smart Blackjack
 
-> **DRAFT.** A first pass written at the end of the web build, to be edited at stage 7 before anything is entered in App Store Connect or the Play Console. Limits are in brackets. `tools/release/asc-listing.mjs` reads the `##` sections by title (Subtitle, Promotional text, Keywords, Description, What's new, Review notes), so keep those headings.
+> Ready to enter, pending the user's confirmation of the bundle id and price. Limits are in brackets. `tools/release/asc-listing.mjs` reads the `##` sections by title (Subtitle, Promotional text, Keywords, Description, What's new, Review notes), so keep those headings.
 
 | | |
 |---|---|
 | Publisher | 302 Comedy LLC |
-| Bundle id / application id | `com.comedy302.booksmartblackjack` (permanent after the first upload: confirm it at stage 7) |
+| Bundle id / application id | `com.comedy302.booksmartblackjack` (permanent after the first upload: the user confirms it before that) |
 | Price | Free. No in-app purchases in 1.0: every unit, Daily Review and the Floor are free. |
-| Category | **Recommended: Education** as the primary category on both stores, with Games → Card as the App Store secondary. See "Category" below. |
+| Category | **Education** as the primary category on both stores, with Games → Card as the App Store secondary. See "Category" below. |
 | Privacy policy URL | `https://kaiserleib.github.io/book-smart-blackjack/privacy.html` |
 | Data collected | None. App Privacy: "Data Not Collected". Play Data safety: no data collected, no data shared. |
 | Ads | No |
@@ -72,15 +72,22 @@ Regulated or third-party material: none. All art, music and sound are original a
 ## Category
 Recommendation: **Education**. The app is a course with lessons, tests and spaced repetition, and it sits better beside study apps than beside casino apps, where the neighbours are slot machines selling chips. On the App Store, set Education as primary and Games → Card as secondary so it still appears to people browsing card games. On Play an app is either an app or a game: list it as an app under Education. The alternative is Games → Card (App Store) / Card (Play): more browsing traffic, but against casino titles with large ad budgets, and it invites review as a casino app.
 
-`tools/release/asc-listing.mjs` still sets the scaffold's Games → Action / Casual: change it at stage 7 to match the choice.
+`tools/release/asc-listing.mjs` sets Education, then Games → Card.
 
 ## Age rating answers
 **Simulated gambling raises the age rating on both stores, whatever the category and even though only play money appears.** Answer the questionnaires truthfully: simulated gambling is present and is the whole app (App Store: simulated gambling, frequent or intense; Play's IARC questionnaire: simulated gambling yes, real-money gambling no, no purchasable chips, no cash-out). Expect an adults-or-older-teens rating from Apple and a teen-or-higher rating through IARC; the exact label depends on the region and on the questionnaires as they stand at stage 7. Some storefronts restrict simulated-gambling apps: check availability once the rating is set. Everything else is "none": no violence, no user-generated content, no web access, no real gambling, no contests.
 
-`tools/release/asc-listing.mjs` still declares `gamblingSimulated: 'NONE'` from the scaffold: fix it at stage 7 before running it.
+`tools/release/asc-listing.mjs` declares `gamblingSimulated: 'FREQUENT_OR_INTENSE'` and everything else none. Check the questionnaire in App Store Connect after running it: Apple changes its fields.
 
 ## Screenshots
-`node tools/release/screenshots.mjs` (against `npx vite --port 5141`) writes `store/screenshots/ios` (1290×2796, the 6.9" slot), `store/screenshots/ipad` (2048×2732) and `store/screenshots/android` (1080×1920). Its shot list is still the scaffold's placeholder: choose the moments at stage 7 (an open-book hand with the ringed cell, a WRONG PLAY stamp over a winning hand, the chart turning gold, a count check, the course path).
+`node tools/release/screenshots.mjs` (against `npx vite --port 5141`) writes `store/screenshots/ios` (1290×2796, the 6.9" slot), `store/screenshots/ipad` (2048×2732) and `store/screenshots/android` (1080×1920). Six moments, in store order:
+
+1. `1-open-book`: a soft 17 against a 6 with the chart open and the cell ringed.
+2. `2-wrong-play`: the WRONG PLAY stamp, Vig's reaction and "THE BOOK SAYS HIT".
+3. `3-the-book`: the heat map part-way through the course.
+4. `4-count`: a running-count check.
+5. `5-course`: the course, three units passed.
+6. `6-title`: the title screen.
 
 ## Play feature graphic (1024×500)
-`node tools/release/feature-graphic.mjs` composes `store/screenshots/feature-graphic.png` from the Android screenshots.
+`node tools/release/feature-graphic.mjs` composes `store/screenshots/feature-graphic.png` from the Android screenshots: the logo on felt beside the open-book and wrong-play shots.

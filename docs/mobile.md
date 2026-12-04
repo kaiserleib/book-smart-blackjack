@@ -96,9 +96,14 @@ npx cap open ios | android              # open Xcode / Android Studio
 |---|---|
 | Xcode | A current Xcode with an iOS simulator. Simulator build: `xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -destination 'platform=iOS Simulator,name=<device>' -derivedDataPath ios/DerivedData build`. |
 | Android SDK | Android Studio, or the command-line tools with `sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"`. Set `ANDROID_HOME`, or put `sdk.dir=…` in `android/local.properties` (gitignored). |
-| JDK | Capacitor 8 / AGP 8.13 need **JDK 21 or newer**. If Gradle picks an older one, set `JAVA_HOME` (`tools/release/android.sh` defaults to Homebrew's `openjdk`). |
+| JDK | Capacitor 8 / AGP 8.13 need **JDK 21**, and Gradle 8.14 can't run on a JDK newer than 24 (Homebrew's `openjdk` is 27: "Unsupported class file major version 71"). `tools/release/android.sh` defaults to Homebrew's `openjdk@21`; set `JAVA_HOME` to override. |
 
 Record what was actually built and run, and on what, in this file as you go: "builds" and "ran on a device" are different claims.
+
+**Built and run so far (2026-12-03, version 1.0.0, build 1):**
+- iOS: simulator build launched on the iPhone 17 Pro Max and iPad Pro 13-inch (M5) simulators (Xcode 26.6); the title screen draws inside the safe areas, and the iPad letterboxes in portrait. Nothing past the title screen was played there. The Release archive builds unsigned; it has **not** been exported, signed or uploaded.
+- Android: `assembleDebug` builds, and `tools/release/android.sh` produces a signed `app-release.aab` (upload key `~/keystores/book-smart-blackjack-upload.jks`). It has **not** been run on an emulator or a device.
+- No real phone or tablet has run either app.
 
 ## Device QA checklist (needs real phones)
 Fill in per game. Mark what was checked on a real device, what only in an emulator, and what not at all.

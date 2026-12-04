@@ -6,6 +6,6 @@ cd "$(dirname "$0")/../.."
 npm run build
 npx cap sync android
 cd android
-JAVA_HOME="${JAVA_HOME:-$(brew --prefix openjdk)/libexec/openjdk.jdk/Contents/Home}" \
+JAVA_HOME="${JAVA_HOME:-$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home}" \
   ./gradlew bundleRelease
 ls -l app/build/outputs/bundle/release/app-release.aab
