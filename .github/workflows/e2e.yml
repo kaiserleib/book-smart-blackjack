@@ -1,0 +1,49 @@
+name: Browser tests
+
+# The Playwright suite, apart from the deploy: pages.yml does not wait for this workflow,
+# so a slow or flaky hosted runner can never hold back the live game.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # e2e/playwright.config.ts: its own dev server, two workers, one retry, longer timeouts.
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # The two phone projects are the result of this workflow. The `perf` project is left
+      # out of this step: it asserts frame budgets (e2e/perf.spec.ts), and its CI limits
+      # are a guess for a two-core runner with no GPU.
+      - name: Touch suite (iphone, pixel)
+        run: npm run e2e -- --project=iphone --project=pixel
+      # So it runs by itself afterwards and cannot fail the job: read its PERF line in the
+      # log, and move it into the step above once the CI limits are known to hold.
+      - name: Performance (reported, not enforced)
+        continue-on-error: true
+        run: npm run e2e -- --project=perf --no-deps
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-results
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore

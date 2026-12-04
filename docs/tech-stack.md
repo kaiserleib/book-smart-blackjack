@@ -221,4 +221,4 @@ On `window` in dev builds (`src/main.ts`). **This is a contract**: `e2e/helpers.
 
 ## Deploy
 
-Push to `main` → `.github/workflows/pages.yml` runs lint, test and build and publishes `dist/` to GitHub Pages. Vite's `base` is `'./'` and every URL in the manifest, service worker and HTML is relative, so the same build works at `https://<user>.github.io/book-smart-blackjack/`, on the LAN and inside the Capacitor shell.
+Push to `main` → `.github/workflows/pages.yml` runs lint, test and build and publishes `dist/` to GitHub Pages. `.github/workflows/e2e.yml` runs the browser suite on the same push and on pull requests, as its own workflow: the deploy does not wait for it. There the two phone projects decide the result; the `perf` project runs afterwards and is reported, not enforced, and a failure uploads `test-results/` (the traces) as an artifact. Vite's `base` is `'./'` and every URL in the manifest, service worker and HTML is relative, so the same build works at `https://<user>.github.io/book-smart-blackjack/`, on the LAN and inside the Capacitor shell.
