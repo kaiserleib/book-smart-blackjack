@@ -110,6 +110,10 @@ Record what was actually built and run, and on what, in this file as you go: "bu
 - Android: the upload key was created on this machine that day (`~/keystores/book-smart-blackjack-upload.jks`; the earlier line's key was never on it). `app-release.aab` (versionCode 1) is on Play's internal testing track for the "blastroid testers" list. Store listing, all App content declarations, category and contact email are saved. Not sent for review; no production release.
 - Still true: no real phone or tablet has run either app.
 
+**Uploaded (2026-12-05, version 1.0.0, build 2, adds the intro, T24):**
+- iOS: build 2 uploaded, processed, attached to version 1.0.0 in place of build 1, and in TestFlight for the internal group. Both screenshot sets re-uploaded with the new title screen. Not submitted for review.
+- Android: versionCode 2 is on the internal testing track and in the production release saved to Publishing overview (the build-1 production draft is replaced). The phone title screenshot is replaced and labelled AI-made like the rest. Not sent for review.
+
 ## Device QA checklist (needs real phones)
 Fill in per game. Mark what was checked on a real device, what only in an emulator, and what not at all.
 
