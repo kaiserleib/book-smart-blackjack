@@ -8,7 +8,9 @@ import type { Renderer } from '../../src/gfx/renderer';
 import type { LessonSummary } from '../../src/game/lesson';
 import { applyLesson, dayNumber, type SaveData } from '../../src/meta';
 import { drawBar } from '../../src/gfx/ui';
+import { introPages } from '../../src/content/intro';
 import { CourseScene } from '../../src/scenes/CourseScene';
+import { IntroScene } from '../../src/scenes/IntroScene';
 import type { ResultsData } from '../../src/scenes/flow';
 import { ResultsOverlay } from '../../src/scenes/ResultsOverlay';
 import { SettingsOverlay } from '../../src/scenes/SettingsOverlay';
@@ -149,6 +151,10 @@ registerGallerySection('Menus', (root, g) => {
   const screens: [string, Scene][] = [
     ['Title: new player', entered(new TitleScene(), { save: saves.fresh })],
     ['Title: mid', entered(new TitleScene(), { save: saves.mid })],
+    ...introPages().map((p, page): [string, Scene] => [
+      `Intro ${page + 1}: ${p.title}`,
+      entered(new IntroScene(), { page }),
+    ]),
     ['Course: fresh', entered(new CourseScene(), { save: saves.fresh })],
     ['Course: mid', entered(new CourseScene(), { save: saves.mid })],
     ['Course: all', entered(new CourseScene(), { save: saves.all })],

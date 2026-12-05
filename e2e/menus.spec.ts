@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import {
   bookScreen,
   collectErrors,
+  introPage,
   itemIds,
   playWhile,
   tapItem,
@@ -49,6 +50,39 @@ test('a new player has nothing mastered in THE BOOK', async ({ page }) => {
   await tapItem(page, 'BookScene', 'back');
   await waitForScene(page, 'TitleScene');
   expect(errors).toEqual([]);
+});
+
+test('the intro: once for a new player, and again from HOW IT WORKS', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/?mute&save=fresh');
+  await tapItem(page, 'TitleScene', 'play');
+  expect(await introPage(page)).toBe(0);
+  await tapItem(page, 'IntroScene', 'next');
+  await expect.poll(() => introPage(page)).toBe(1);
+  await tapItem(page, 'IntroScene', 'back');
+  await expect.poll(() => introPage(page)).toBe(0);
+  // On the first page the left button is SKIP.
+  await tapItem(page, 'IntroScene', 'back');
+  await waitForScene(page, 'CourseScene');
+  await tapItem(page, 'CourseScene', 'back');
+
+  // Seen once: PLAY goes straight to the course now.
+  await tapItem(page, 'TitleScene', 'play');
+  await waitForScene(page, 'CourseScene');
+  await tapItem(page, 'CourseScene', 'back');
+
+  // Rereading it leads back to the title.
+  await tapItem(page, 'TitleScene', 'intro');
+  expect(await introPage(page)).toBe(0);
+  await tapItem(page, 'IntroScene', 'back');
+  await waitForScene(page, 'TitleScene');
+  expect(errors).toEqual([]);
+});
+
+test('a player with progress is not shown the intro', async ({ page }) => {
+  await page.goto('/?mute&save=mid');
+  await tapItem(page, 'TitleScene', 'play');
+  await waitForScene(page, 'CourseScene');
 });
 
 test('pause and background: the pause button and a hidden page both freeze the tick', async ({

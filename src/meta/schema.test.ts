@@ -27,6 +27,14 @@ describe('defaults', () => {
     expect(s.progress).toEqual({ lessons: [], tests: [], xp: 0, floorBest: 0 });
     expect(s.streak).toEqual({ current: 0, best: 0, lastDay: 0 });
     expect(s.stats).toEqual({ lessons: 0, decisions: 0, right: 0, checks: 0, checksRight: 0 });
+    expect(s.introSeen).toBe(false);
+  });
+
+  it('keeps introSeen, and grants it to a save that already has a finished lesson', () => {
+    expect(normalize({ introSeen: true }).introSeen).toBe(true);
+    expect(normalize({ introSeen: 'yes' }).introSeen).toBe(false);
+    // A save from before the intro existed.
+    expect(normalize({ progress: { lessons: ['u1-open'] } }).introSeen).toBe(true);
   });
 
   it('hands out independent objects', () => {
@@ -62,6 +70,7 @@ describe('normalize', () => {
     };
     s.streak = { current: 3, best: 8, lastDay: 20640 };
     s.stats = { lessons: 7, decisions: 150, right: 120, checks: 10, checksRight: 6 };
+    s.introSeen = true;
     expect(normalize(JSON.parse(serializeSave(s)))).toEqual(s);
   });
 

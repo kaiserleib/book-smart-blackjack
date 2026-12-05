@@ -3,6 +3,7 @@ import {
   collectErrors,
   hint,
   pausePoint,
+  playToCourse,
   playUntil,
   press,
   probe,
@@ -27,8 +28,8 @@ test('boots to the title without errors', async ({ page }) => {
 test('title to the course to a lesson: hands count, pause and resume', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto(URL);
-  await tapItem(page, 'TitleScene', 'play');
-  await waitForScene(page, 'CourseScene');
+  // A new player: PLAY opens the intro, and SKIP leads on to the course.
+  await playToCourse(page);
   await tapItem(page, 'CourseScene', 'u1-open');
   await waitForScene(page, 'GameScene');
 

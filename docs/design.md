@@ -283,6 +283,7 @@ The save (`src/meta/schema.ts`) holds:
 - `streak`: current, best, last day played (day number). A finished lesson on day `d`: if `last == d` no change; if `last == d − 1` current +1; otherwise current = 1.
 - `stats`: lessons, decisions, right decisions, count checks, right count checks.
 - `settings`: music volume, sfx volume, haptics.
+- `introSeen`: the intro has been read or skipped.
 
 Ranks by XP (`src/content/xp.ts`): TOURIST 0, REGULAR 500, GRINDER 2000, SHARP 5000, COUNTER 10000, LEGEND 20000.
 
@@ -290,9 +291,22 @@ Each unit's chip is earned by passing its test (unit 12's by reaching a Floor st
 
 ## Menus and flow
 
-Boot → Title → Course → Game → Pause / Settings → Results → Course.
+Boot → Title → (Intro, the first time) → Course → Game → Pause / Settings → Results → Course.
 
-- **Title.** Logo, Vig with his greeting (a `guilt` line chosen by days since the last lesson; a first-time line for a new player), the streak with a flame, the rank, and buttons PLAY (to the course), THE BOOK, STATS, SETTINGS.
+- **Title.** Logo, Vig with his greeting (a `guilt` line chosen by days since the last lesson; a first-time line for a new player), the streak with a flame, the rank, and buttons PLAY (to the course; to the intro first for a player who has not seen it), HOW IT WORKS (the intro again, returning to the title), THE BOOK, STATS, SETTINGS.
+- **Intro.** Seven pages, each with Vig's line in his bubble, a picture and a few sentences (`src/content/intro.ts`), so that nobody is graded before knowing what on:
+
+  | Page | Says | Picture |
+  |---|---|---|
+  | THE GAME | closer to 21 than the dealer; one dealer card shows; play money | a dealt hand |
+  | FOUR PLAYS | what HIT, STAND, DOUBLE and SPLIT do | the four buttons |
+  | BASIC STRATEGY | one best play for every hand against every upcard, worked out by math | the example hand and its play |
+  | THE BOOK | the chart is basic strategy; row = your hand, column = the dealer's card; T is any ten | unit 1's rows with the example ringed, and the colour key |
+  | HOW I GRADE | the play is graded, not the result; a wrong play shows the right one; being wrong at first is expected | the WRONG PLAY stamp and the book's play |
+  | THE PLAN | the units, and each unit's OPEN, PEEK and TEST lessons | the three lesson buttons |
+  | IT COMES BACK | missed hands return; the strengths and their intervals; what the first lesson asks | the six strengths |
+
+  One example hand runs through it (hard 16 against a 10) and its play is looked up in the book. Buttons: NEXT (LET'S PLAY on the last page, to the course) and BACK (SKIP on the first page). Leaving it either way sets `introSeen` in the save, so PLAY goes straight to the course afterwards; a save that already has a finished lesson counts as seen. RESET PROGRESS brings it back.
 - **Course.** A vertical scrolling path of the twelve units. Each unit is a card: number, title, its chip (grey until earned) and three lesson buttons (OPEN, PEEK, TEST) that show locked, available or done. At the top, DAILY REVIEW with the number of due cells. The first available lesson is focused. BACK returns to the title.
 - **The Book.** The whole chart, 28 rows, tinted by strength (the heat map), with tabs HARD, SOFT, PAIRS and a toggle between STRENGTH and ANSWERS. Rows from units not yet opened show answers as "?" in the ANSWERS view. A footer counts mastered cells out of 280.
 - **Stats.** Rank and XP with a bar to the next rank, streak and best streak, lessons, accuracy, count-check accuracy, Floor best, cells by strength, and the five weakest cells (most wrong).

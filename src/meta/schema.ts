@@ -49,6 +49,8 @@ export interface SaveData {
   progress: Progress;
   streak: Streak;
   stats: SaveStats;
+  /** The player has been through (or skipped) the intro. True for anyone with a finished lesson. */
+  introSeen: boolean;
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
@@ -145,13 +147,14 @@ export function normalize(raw: unknown): SaveData {
   const current = count(streak.current, 0);
   const decisions = count(stats.decisions, 0);
   const checks = count(stats.checks, 0);
+  const progress = normalizeProgress(r.progress);
   return {
     version: SAVE_VERSION,
     settings: normalizeSettings(r.settings),
     memory: normalizeMemory(r.memory),
     // A v1 (scaffold) save has only `highScore` and `runs` here, which are not read:
     // it loads as a new player who keeps their settings.
-    progress: normalizeProgress(r.progress),
+    progress,
     streak: {
       current,
       best: Math.max(current, count(streak.best, 0)),
@@ -164,6 +167,8 @@ export function normalize(raw: unknown): SaveData {
       checks,
       checksRight: Math.min(checks, count(stats.checksRight, 0)),
     },
+    // Saves from before the intro existed: whoever has finished a lesson doesn't need it.
+    introSeen: r.introSeen === true || progress.lessons.length > 0,
   };
 }
 

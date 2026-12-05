@@ -7,6 +7,7 @@ import {
   flushSave,
   getSave,
   getSettings,
+  markIntroSeen,
   onSaveChange,
   recordLesson,
   resetSave,
@@ -38,6 +39,16 @@ function summary(patch: Partial<LessonSummary> = {}): LessonSummary {
 describe('save API', () => {
   it('starts on defaults and never throws before boot', () => {
     expect(getSave()).toEqual(createDefaultSave());
+  });
+
+  it('markIntroSeen sticks, survives a quit lesson and is wiped by a reset', async () => {
+    expect(getSave().introSeen).toBe(false);
+    markIntroSeen();
+    expect(getSave().introSeen).toBe(true);
+    recordLesson(summary({ completed: false }), createMemory(), DAY);
+    expect(getSave().introSeen).toBe(true);
+    await resetSave();
+    expect(getSave().introSeen).toBe(false);
   });
 
   it('updateSettings merges and repairs', () => {

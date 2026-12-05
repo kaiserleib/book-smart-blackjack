@@ -18,6 +18,8 @@ Wave 3  T18 director   T19 menus + flow              T20 book + stats screens
 Wave 4  T21 integration, bots, balance
 
 Wave 5  T22 pwa, icon, readme, deploy check   ∥   T23 e2e + perf
+
+Wave 6  T24 intro (after the first tester feedback)
 ```
 
 **Wave 0 was the coordinator's:** the docs, the contracts (`src/sim/types.ts`, `src/sim/world.ts`, `src/engine/events.ts`), the content tables that everything is graded against (`src/content/`: the book, the rules, the course, the numbers), the palette, table fixtures (`src/sim/fixtures.ts`), and a stub `GameModule` in every feature folder, already listed in `src/game/modules.ts`. A ticket replaces its own stub and never edits the module list, so parallel tickets don't conflict.
@@ -48,6 +50,7 @@ Wave 5  T22 pwa, icon, readme, deploy check   ∥   T23 e2e + perf
 | T21 | Integration, bots and balance | all before | done |
 | T22 | PWA, icon, README and deploy check | T21 | done |
 | T23 | End-to-end tests and performance | T21 | done |
+| T24 | The intro: what the book is and how the course teaches it | T19, T20 | done |
 
 ## Rules for every ticket
 

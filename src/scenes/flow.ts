@@ -8,6 +8,7 @@ import { BookScene } from './BookScene';
 import { BootScene } from './BootScene';
 import { CourseScene } from './CourseScene';
 import { GameScene, type GameSceneData } from './GameScene';
+import { IntroScene, type IntroData } from './IntroScene';
 import { PauseOverlay } from './PauseOverlay';
 import { ResultsOverlay } from './ResultsOverlay';
 import { SettingsOverlay } from './SettingsOverlay';
@@ -38,6 +39,8 @@ function scenes(): SceneManager {
 export const flow = {
   boot: (): void => scenes().replace(new BootScene()),
   title: (): void => scenes().replace(new TitleScene()),
+  /** The intro: where PLAY takes a new player, and HOW IT WORKS takes anyone. */
+  intro: (data: IntroData = {}): void => scenes().replace(new IntroScene(), data),
   /** The course path: where PLAY goes and where a lesson returns to. */
   course: (): void => scenes().replace(new CourseScene()),
   /** The whole chart, tinted by strength. */

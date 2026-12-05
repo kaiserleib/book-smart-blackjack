@@ -93,6 +93,11 @@ export function recordLesson(summary: LessonSummary, memory: Memory, today: numb
   return record;
 }
 
+/** The intro has been shown (or skipped): PLAY goes straight to the course from now on. */
+export function markIntroSeen(): void {
+  if (!store.data.introSeen) store.set({ ...store.data, introSeen: true });
+}
+
 /** Fires on load and on every change, and survives `loadSave` / `useMemorySave`. Returns an unsubscribe function. */
 export function onSaveChange(fn: (save: Readonly<SaveData>) => void): () => void {
   listeners.add(fn);

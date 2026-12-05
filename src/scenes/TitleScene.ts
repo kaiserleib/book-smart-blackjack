@@ -21,6 +21,7 @@ import { flow, today } from './flow';
 
 const LABELS: Readonly<Record<string, string>> = {
   play: 'PLAY',
+  intro: 'HOW IT WORKS',
   book: 'THE BOOK',
   stats: 'STATS',
   settings: 'SETTINGS',
@@ -110,7 +111,7 @@ export class TitleScene extends MenuScene {
     const y0 = this.counterY + 38 + Math.round(extra * 0.15);
     const bw = 132;
     this.menu.setItems(
-      Object.keys(LABELS).map((id, i) => this.button(id, (w - bw) / 2, y0 + i * 34, bw, 26)),
+      Object.keys(LABELS).map((id, i) => this.button(id, (w - bw) / 2, y0 + i * 32, bw, 26)),
     );
   }
 
@@ -124,6 +125,9 @@ export class TitleScene extends MenuScene {
     this.leaving = true;
     if (it.id === 'book') this.later(() => flow.book());
     else if (it.id === 'stats') this.later(() => flow.stats());
+    else if (it.id === 'intro') this.later(() => flow.intro({ then: 'title' }));
+    // A new player hears how it works before the first hand is graded.
+    else if (!this.save().introSeen) this.later(() => flow.intro());
     else this.later(() => flow.course());
   }
 

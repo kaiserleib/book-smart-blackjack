@@ -79,6 +79,7 @@ describe('SaveStore', () => {
     next.memory.due[7] = 20500;
     next.progress.lessons = ['u1-open'];
     next.streak = { current: 2, best: 5, lastDay: 20499 };
+    next.introSeen = true;
     a.set(next);
     await a.saveNow();
     expect(await new SaveStore(mem).load()).toEqual(next);

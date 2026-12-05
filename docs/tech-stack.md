@@ -79,7 +79,7 @@ src/
   input/                  keyboard and pointer plumbing (menus and GameScene's taps use it)
   meta/                   save schema, SaveStore, the app-wide save API
   ui/                     menu model, MenuScene base, drawing helpers, logo, settings model
-  scenes/                 Boot, Title, Course, Book, Stats, Game, Pause, Settings, Results, flow.ts
+  scenes/                 Boot, Title, Intro, Course, Book, Stats, Game, Pause, Settings, Results, flow.ts
   platform/               storage, haptics, lifecycle, orientation, store: web/ and capacitor/
   debug/                  URL flags, perf overlay
 tools/                    gallery and audio dev pages, PWA plugin, release and ad tooling
@@ -175,7 +175,7 @@ Parsed in `src/debug/flags.ts`. Dev builds only, except `?seed`.
 | `?t=N` | **Jump to moment:** start the lesson with `N` hands already counted (`flow.launch({ lessonId, startT })` → `startRun(world, startT)`), so `?lesson=u1-open&t=19` is one hand from the results. Store screenshots and ad capture depend on it |
 | `?day=N` | Shift today's day number by `N` days (streaks, due dates) |
 | `?sandbox` | Boot straight into the Floor |
-| `?save=fresh` / `?save=mid` / `?save=all` | A throwaway in-memory save: a new player, one partway through unit 4 with a review waiting, or one who has everything (`src/ui/debugSaves.ts`). The stored save is untouched |
+| `?save=fresh` / `?save=mid` / `?save=all` | A throwaway in-memory save: a new player (who gets the intro from PLAY), one partway through unit 4 with a review waiting, or one who has everything (`src/ui/debugSaves.ts`). The stored save is untouched |
 | `?mute` | Start with audio muted |
 | `?h=480` | Force the logical buffer height (400..520), for HUD layout checks |
 
@@ -185,10 +185,10 @@ On `window` in dev builds (`src/main.ts`). **This is a contract**: `e2e/helpers.
 
 | Hook | Shape |
 |---|---|
-| `__scene.name()` | Class name of the top scene: `'BootScene'`, `'TitleScene'`, `'CourseScene'`, `'BookScene'`, `'StatsScene'`, `'GameScene'`, `'PauseOverlay'`, `'SettingsOverlay'`, `'ResultsOverlay'` |
+| `__scene.name()` | Class name of the top scene: `'BootScene'`, `'TitleScene'`, `'IntroScene'`, `'CourseScene'`, `'BookScene'`, `'StatsScene'`, `'GameScene'`, `'PauseOverlay'`, `'SettingsOverlay'`, `'ResultsOverlay'` |
 | `__scene.depth()` | Scenes on the stack |
 | `__scene.items()` | The top menu's items: `{ id, x, y, w, h, cssX, cssY }[]` (buffer px, plus the CSS-px centre to click); `[]` outside menus |
-| `__scene.flow` | The scene router (`flow.launch({ lessonId, seed, startT })`, `flow.title()`, `flow.course()`…) |
+| `__scene.flow` | The scene router (`flow.launch({ lessonId, seed, startT })`, `flow.title()`, `flow.intro({ page, then })`, `flow.course()`…) |
 | `__game.world` | The running `World`, also under a pause or results overlay; `null` in menus |
 | `__game.pause()` | `{ cssX, cssY }`: centre of the HUD pause button |
 | `__game.buttons()` | What a tap can press right now: `{ id, enabled, x, y, w, h, cssX, cssY, cssW, cssH }[]` (`id` is the `Choice`; rect in buffer px; the CSS-px centre to tap and the CSS-px size). The open prompt's options, or the insurance pair, or the four actions (`enabled` when legal now), and always `book` (the book zone). `[]` in menus |

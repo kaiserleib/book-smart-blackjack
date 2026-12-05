@@ -67,7 +67,7 @@ Twelve units on a vertical path, each with the three lessons above (counting uni
 
 From unit 2 on, about a quarter of each lesson's hands are due cells from earlier units.
 
-Carried between sessions: every cell's strength and due date, lesson completions, unit chips, XP, a rank derived from XP (Tourist, Regular, Grinder, Sharp, Counter, Legend), the daily streak and its record, and settings. Menus: title (with Vig's greeting and the streak), the course path, the book, stats, settings, pause and results.
+Carried between sessions: every cell's strength and due date, lesson completions, unit chips, XP, a rank derived from XP (Tourist, Regular, Grinder, Sharp, Counter, Legend), the daily streak and its record, and settings. Menus: title (with Vig's greeting and the streak), a seven-page intro for new players (what basic strategy is, what the book is, how the course teaches it), the course path, the book, stats, settings, pause and results.
 
 Silent help (my call): in a Pit Boss Test, once the player has two strikes, the scheduler quietly leans toward cells they know best for the next few hands. It does not change grading and is never shown.
 

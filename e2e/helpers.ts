@@ -395,6 +395,19 @@ function topScene<T>(page: Page, field: string): Promise<T | undefined> {
   );
 }
 
+/** The intro's page on screen, 0-based. */
+export async function introPage(page: Page): Promise<number> {
+  await waitForScene(page, 'IntroScene');
+  return (await topScene<number>(page, 'page')) ?? -1;
+}
+
+/** A new player's PLAY: through the intro's SKIP to the course. */
+export async function playToCourse(page: Page): Promise<void> {
+  await tapItem(page, 'TitleScene', 'play');
+  await tapItem(page, 'IntroScene', 'back');
+  await waitForScene(page, 'CourseScene');
+}
+
 /** Lesson id → `locked` / `available` / `done`, as the course screen shows them. */
 export async function courseStates(page: Page): Promise<Record<string, string>> {
   await waitForScene(page, 'CourseScene');

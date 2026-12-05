@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import {
   collectErrors,
   courseStates,
+  introPage,
   playHand,
   playLesson,
   playWhile,
@@ -15,12 +16,20 @@ import {
 
 // Lessons played by touch on the real buttons. Answers come from `__game.hint()`.
 const FRESH = '/?mute&save=fresh&seed=e2e';
+const INTRO_PAGES = 7;
 
 test("a new player's first lesson, by touch", async ({ page }) => {
   test.setTimeout(180_000);
   const errors = collectErrors(page);
   await page.goto(FRESH);
   await tapItem(page, 'TitleScene', 'play');
+  // The intro comes first, and its last page leads to the course.
+  expect(await introPage(page)).toBe(0);
+  for (let i = 1; i < INTRO_PAGES; i++) {
+    await tapItem(page, 'IntroScene', 'next');
+    await expect.poll(() => introPage(page)).toBe(i);
+  }
+  await tapItem(page, 'IntroScene', 'next');
   const before = await courseStates(page);
   expect(
     Object.keys(before).filter((id) => before[id] !== 'locked'),
