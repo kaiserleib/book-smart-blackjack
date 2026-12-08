@@ -9,7 +9,7 @@
 | Price | Free. No in-app purchases in 1.0: every unit, Daily Review and the Floor are free. |
 | Category | **Education** as the primary category on both stores, with Games → Card as the App Store secondary. See "Category" below. |
 | Privacy policy URL | `https://kaiserleib.github.io/book-smart-blackjack/privacy.html` |
-| Data collected | None. App Privacy: "Data Not Collected". Play Data safety: no data collected, no data shared. |
+| Data collected | Meta SDK on iOS and Android for ad install measurement. See "Privacy answers" below. |
 | Ads | No |
 | Devices | iPhone and iPad (universal; iPad rotates freely and letterboxes); Android phones, portrait |
 
@@ -45,7 +45,7 @@ Once the book is memorized, the course moves on to card counting with Hi-Lo: the
 
 A TRAINER, NOT A CASINO
 - Play money only. Nothing can be bought, and nothing can be won.
-- No ads. No accounts. No tracking.
+- No ads. No accounts.
 - Plays offline.
 - Portrait, one thumb, two or three minutes a lesson.
 - A daily streak, ranks from Tourist to Legend, and a chip for every unit passed.
@@ -63,7 +63,7 @@ Access: No account, login or setup. Launch the app and tap PLAY, then the first 
 
 Purchases: none. The app sells nothing and has no in-app purchases.
 
-External services: none. The app makes no network requests. There are no analytics or third-party SDKs. The only link out is Settings → PRIVACY POLICY, which opens our policy page in the browser.
+External services: Meta's SDK (FacebookCore), used only to measure installs from our Instagram and Facebook ads. On first launch the app shows the App Tracking Transparency prompt, and the SDK sends the advertising identifier only if the user allows it. There are no ads, no other analytics and no authentication. The only link out is Settings → PRIVACY POLICY, which opens our policy page in the browser.
 
 Regions: the app works the same in every region.
 
@@ -91,3 +91,29 @@ Recommendation: **Education**. The app is a course with lessons, tests and space
 
 ## Play feature graphic (1024×500)
 `node tools/release/feature-graphic.mjs` composes `store/screenshots/feature-graphic.png` from the Android screenshots: the logo on felt beside the open-book and wrong-play shots.
+
+## Privacy answers (from the version with ad attribution)
+
+The iOS and Android apps include Meta's SDK (FacebookCore on iOS, facebook-core on Android) for ad install measurement; the web build does not. These are drafts for the store forms; whoever submits them makes the declaration.
+
+**App Store Connect → App Privacy** (replaces the earlier answers)
+- Do you or your third-party partners collect data from this app? **Yes.**
+- **Identifiers → Device ID**: collected. Used for **Third-Party Advertising** and **Analytics**. Linked to the user's identity: **No**. Used to track: **Yes** (this is the advertising identifier, sent only after the user allows tracking).
+- **Usage Data → Product Interaction**: collected. Used for **Analytics** and **Third-Party Advertising** (Meta's install, app open and session events). Linked: **No**. Used to track: **Yes**, because Meta links these events to the Device ID when the user allows tracking.
+- **Usage Data → Advertising Data**: collected (which Meta ad led to the install). Used for **Third-Party Advertising** and **Analytics**. Linked: **No**. Used to track: **Yes**.
+- Check these against Meta's current App Store privacy guidance for the SDK before submitting; Meta updates it.
+- The app now shows Apple's tracking prompt (App Tracking Transparency) once, on first launch. Apple rejects an app that tracks without it, or that shows it while the label says no tracking.
+
+**Play Console → Data safety**
+- Does the app collect or share any of the required user data types? **Yes.**
+- Is all user data encrypted in transit? **Yes.**
+- Way for users to request deletion: **No** (no accounts; the game itself keeps nothing about a person).
+- **Device or other IDs**: collected **and shared** (with Meta). Not processed ephemerally. Collection is required. Purposes: **Analytics**, **Advertising or marketing**.
+- **App activity → App interactions**: collected **and shared** (Meta's automatic install, app open and session events). Collection is required. Purposes: **Analytics**, **Advertising or marketing**.
+- Approximate location: Meta sees the IP address and may derive a rough location from it. Meta's own guidance does not map this to a Play data type; leave it unticked unless Meta's current guidance says otherwise.
+
+**Play Console → App content**
+- Advertising ID: **Yes**, the app uses it. Purposes: **Analytics**, **Advertising or marketing**.
+- Ads: still **No**. The SDK shows no ads.
+- Target audience: **18 and over**, which the simulated gambling already calls for. An audience that includes children brings the Families policy, which does not allow sending the advertising ID from children's devices.
+- Ad policies: Meta and Google both restrict ads for simulated gambling, even with play money only. Read their current rules before running ads for this app.
